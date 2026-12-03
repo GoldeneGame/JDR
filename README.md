@@ -72,7 +72,9 @@ Bouton **🖌 Éditer la carte** (au-dessus de la carte) ou menu **🎬 Séance 
 
 - **Pinceau** (taille 1, 2 ou 3 cases), **Rectangle** (glisse pour remplir une zone), **Ligne** (droite horizontale ou verticale, idéale pour les murs), **Salle** (murs sur le pourtour + sol à l'intérieur, en un seul geste), **Remplir** (toute une zone identique) ;
 - **Sol** : herbe, sous-bois, terre, sable, neige, pavés, dalles, plancher, tapis, eau, eau profonde, marais, glace, lave, gouffre, mur, roche ;
-- **Décor** (plus de 80 éléments rangés par catégories, avec une recherche) : nature, camp & village, intérieur, donjon, trésors & objets, marques… ;
+- **Décor** (plus de 120 éléments rangés par catégories, avec une recherche) : nature, camp & village, intérieur, donjon, trésors & objets,
+  objets médiévaux dessinés vue de dessus (coffres, tables, lits, trône, cheminée, tonneaux, étal, enclume, forge, puits, charrette,
+  autel, sarcophage, trappe, escalier, levier, cercle rituel…), marques… ;
 - **clic droit** = gomme.
 
 **Importer une battle map toute faite** (image téléchargée ou dessinée) : dans l'éditeur, « Nouvelle battle map » → **🖼 Image importée**,
@@ -120,7 +122,7 @@ Menu **💡 Éclairage** (MJ), réglé carte par carte :
   lueur féerique, clair de lune), **＋ Poser**, puis clic sur la carte (Maj + clic pour en poser plusieurs).
   Sur la carte, glisse une lumière pour la déplacer, clic droit pour la retirer. Le rayon se change dans la liste.
 - **Les murs et la roche arrêtent la lumière** : les ombres sont calculées en direct (piliers, portes, couloirs).
-- **Le décor éclaire** : les feux 🔥, les bougies 🕯️, les lampes 🪔, les lanternes 🏮, les boules de cristal 🔮, les portails 🌀, la lave et l'acide peints sur la battle map donnent de la lumière tout seuls.
+- **Le décor éclaire** : les feux 🔥, les bougies 🕯️, les lampes 🪔, les lanternes 🏮, les boules de cristal 🔮, les portails 🌀, les cheminées, forges, braseros, torchères et candélabres, et l'acide peints sur la battle map donnent de la lumière tout seuls.
 - **Pions** : onglet **Pion** → « Lumière portée » (la lumière suit le pion quand il bouge) et « Vision dans le noir »
   (le joueur voit ses alentours en pénombre, lui seul). Les joueurs peuvent allumer leur propre torche.
 

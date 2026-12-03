@@ -36,6 +36,7 @@ const DECO_CATS = [
     ['⚗️', 'Alchimie'], ['📜', 'Parchemin'], ['📖', 'Grimoire'], ['🗺️', 'Carte'], ['🗡️', 'Dague'], ['⚔️', 'Râtelier d\'armes'],
     ['🛡️', 'Bouclier'], ['🏹', 'Arc'], ['🪓', 'Hache'],
   ]],
+  ...OBJETS_CATS, // objets médiévaux dessinés (objets.js)
   ['Marques', [
     ['❌', 'Marque'], ['⭕', 'Cercle'], ['⭐', 'Étoile'], ['❓', 'Mystère'], ['❗', 'Alerte'], ['☠️', 'Danger'],
     ['🩸', 'Sang'], ['👣', 'Traces de pas'],
@@ -491,6 +492,8 @@ function drawCell(ctx, c, r) {
   const deco = S.scene.deco[c + ',' + r];
   if (deco === PORTE) {
     drawDoor(ctx, c, r, x, y, s);
+  } else if (OBJETS[deco]) {
+    dessinerObjet(ctx, deco, x, y, s);
   } else if (deco) {
     ctx.save();
     ctx.font = `${Math.round(s * 0.8)}px ${EMOJI_FONT}`;
@@ -732,8 +735,9 @@ $('#me-decos').append(...DECO_CATS.map(([cat, items]) => el('div', { class: 'me-
   el('div', { class: 'me-cat-nom', text: cat }),
   el('div', { class: 'tile-grid' }, ...items.map(([k, nom]) => el('button', {
     type: 'button', class: 'tile-btn deco', title: nom, 'data-val': k,
+    style: OBJETS[k] ? { backgroundImage: `url(${vignetteObjet(k)})`, backgroundSize: 'contain' } : {},
     onclick: () => { edit.calque = 'deco'; edit.val = k; renderMapEditor(); },
-  }, k))))));
+  }, OBJETS[k] ? '' : k))))));
 const sansAccents = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 $('#me-deco-search').addEventListener('input', (ev) => {
   const q = sansAccents(ev.target.value.trim());

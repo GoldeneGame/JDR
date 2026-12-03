@@ -14,7 +14,9 @@ const LUM = {
   lune: { nom: 'Clair de lune', ico: '🌙', r: 8, d: 16, col: [170, 195, 255], fl: 0 },
 };
 const AMBIANCES = [['☀️ Jour', 0], ['🌅 Crépuscule', 0.45], ['🌙 Nuit', 0.8], ['🌑 Ténèbres', 0.97]];
-const DECO_LUM = { '🔥': 'feu', '🕯️': 'bougie', '🪔': 'bougie', '🏮': 'lanterne', '🔮': 'arcane', '🌀': 'arcane' };
+const DECO_LUM = { '🔥': 'feu', '🕯️': 'bougie', '🪔': 'bougie', '🏮': 'lanterne', '🔮': 'arcane', '🌀': 'arcane',
+  ...Object.fromEntries(Object.entries(OBJETS).filter(([, o]) => o.lum).map(([k, o]) => [k, o.lum])),
+};
 /** Sols qui luisent faiblement dans le noir. */
 const SOL_LUM = { lave: [255, 90, 30], acide: [140, 255, 60] };
 

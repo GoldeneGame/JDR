@@ -552,6 +552,8 @@ const DECOS = ['🌲', '🌳', '🌴', '🌵', '🌿', '🌾', '🌸', '🍂', '
   '🏺', '🕸️', '🦴', '💀', '⛓️', '🧱', '⚠️', '🪤', '🌀', '🔮', '💰', '🪙',
   '💎', '👑', '💍', '🧪', '⚗️', '📜', '📖', '🗺️', '🗡️', '⚔️', '🛡️', '🏹',
   '🪓', '❌', '⭕', '⭐', '❓', '❗', '☠️', '🩸', '👣'];
+// objets médiévaux dessinés (public/objets.js)
+DECOS.push('coffre', 'coffre-ouvert', 'table', 'table-ronde', 'banc', 'tabouret', 'chaise-bois', 'bibliotheque', 'armoire', 'lit-medieval', 'paillasse', 'trone', 'cheminee', 'tapis-oriental', 'tonneau-bois', 'tonneaux', 'caisses', 'sacs', 'botte-foin', 'chaudron', 'tas-bois', 'etal', 'chopes', 'enclume', 'forge', 'brasero', 'torchere', 'puits', 'abreuvoir', 'charrette', 'etabli', 'ratelier', 'mannequin', 'pilori', 'cage', 'grille', 'autel', 'sarcophage', 'colonne-brisee', 'menhir', 'cercle-rituel', 'candelabre', 'trappe', 'escalier', 'levier', 'ossuaire');
 const activeScene = () => state.scenes.find((s) => s.id === state.scene.actif);
 
 // ---------------------------------------------------------------- éclairage dynamique (par carte)
