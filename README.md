@@ -122,7 +122,7 @@ Menu **💡 Éclairage** (MJ), réglé carte par carte :
   lueur féerique, clair de lune), **＋ Poser**, puis clic sur la carte (Maj + clic pour en poser plusieurs).
   Sur la carte, glisse une lumière pour la déplacer, clic droit pour la retirer. Le rayon se change dans la liste.
 - **Les murs et la roche arrêtent la lumière** : les ombres sont calculées en direct (piliers, portes, couloirs).
-- **Le décor éclaire** : les feux 🔥, les bougies 🕯️, les lampes 🪔, les lanternes 🏮, les boules de cristal 🔮, les portails 🌀, les cheminées, forges, braseros, torchères et candélabres, et l'acide peints sur la battle map donnent de la lumière tout seuls.
+- **Le décor éclaire** : les feux 🔥, les bougies 🕯️, les lampes 🪔, les lanternes 🏮, les boules de cristal 🔮, les portails 🌀, les cheminées, forges, braseros, torchères et candélabres, la lave et l'acide peints sur la battle map donnent de la lumière tout seuls.
 - **Pions** : onglet **Pion** → « Lumière portée » (la lumière suit le pion quand il bouge) et « Vision dans le noir »
   (le joueur voit ses alentours en pénombre, lui seul). Les joueurs peuvent allumer leur propre torche.
 
