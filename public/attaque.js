@@ -154,8 +154,24 @@ $('#btn-attaque').addEventListener('click', () => openAttaque(null, null));
 
 // MJ : clan dans l'onglet Pion, ennemis cachés d'un coup
 $('#pion-camp').addEventListener('change', (ev) => { if (pionId) socket.emit('token:update', { id: pionId, camp: ev.target.value }); });
-$('#ennemis-cacher').addEventListener('click', () => socket.emit('ennemis:cacher', { cache: true }));
-$('#ennemis-montrer').addEventListener('click', () => socket.emit('ennemis:cacher', { cache: false }));
+// Ennemis montrés ou cachés aux joueurs, un par un
+function renderEnnemis() {
+  if (!S || $('#ennemis-pop').hidden) return;
+  const list = Object.values(S.tokens).filter((t) => (t.camp || 'pnj') === 'monstre')
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr', { numeric: true }));
+  $('#ennemis-list').replaceChildren(...(list.length ? list.map((t) => el('li', {
+    class: 'ennemi' + (t.cache ? ' cache' : '') + (t.pvMax && t.pv <= 0 ? ' vaincu' : ''),
+    title: t.cache ? 'Caché aux joueurs : clique pour le montrer' : 'Visible des joueurs : clique pour le cacher',
+    onclick: () => socket.emit('token:update', { id: t.id, cache: !t.cache }),
+    onmouseenter: () => tokenEls.get(t.id)?.classList.add('repere'),
+    onmouseleave: () => tokenEls.get(t.id)?.classList.remove('repere'),
+  }, miniToken(t, 26), el('span', { class: 'grow', text: t.label }), el('span', { class: 'ennemi-etat', text: t.cache ? '🙈 caché' : '👁 visible' })))
+    : [el('li', { class: 'muted tiny', text: 'Aucun ennemi sur la carte.' })]));
+}
+$('#ennemis-btn').addEventListener('click', () => { $('#ennemis-pop').hidden = !$('#ennemis-pop').hidden; renderEnnemis(); });
+$('#ennemis-close').addEventListener('click', () => { $('#ennemis-pop').hidden = true; });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('#ennemis-pop').hidden = true; });
+socket.on('state', renderEnnemis);
 socket.on('state', () => {
   const t = pionId && S.tokens[pionId];
   if (t && document.activeElement !== $('#pion-camp')) $('#pion-camp').value = t.camp || 'pnj';

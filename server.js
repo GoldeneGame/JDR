@@ -1121,14 +1121,6 @@ io.on('connection', (socket) => {
     save();
   }));
 
-  // ---- le MJ cache ou révèle d'un coup tous les ennemis (monstres)
-  socket.on('ennemis:cacher', mjOnly(({ cache } = {}) => {
-    for (const t of Object.values(state.tokens)) if (campDe(t) === 'monstre') t.cache = !!cache;
-    addLog({ type: 'system', text: cache ? '🙈 Ennemis cachés aux joueurs.' : '👁 Ennemis révélés aux joueurs.', visibleTo: [] });
-    broadcastState();
-    save();
-  }));
-
   // Apparence d'un pion : son propriétaire ou le MJ
   const canEditToken = (t) => t && (isMj() || (t.ownerId && t.ownerId === socket.data.charId));
 

@@ -177,8 +177,8 @@ la zone s'embrase chez tout le monde et le journal récapitule qui a réussi ou 
 de son clan (vert, rouge, ocre) pour voir d'un coup d'œil qui est avec qui. Le MJ le choisit à la création du pion,
 dans la liste des pions ou dans l'onglet **Pion**.
 
-**Cacher les ennemis** : à tout moment, les boutons **🙈 Ennemis** / **👁 Ennemis** au-dessus de la carte cachent ou révèlent
-d'un coup tous les monstres ; « 🙈 Cacher » dans la fenêtre des dégâts le fait pour un seul pion.
+**Cacher les ennemis** : à tout moment, le bouton **👹 Ennemis** au-dessus de la carte liste les monstres ; clique sur chacun
+pour le montrer ou le cacher aux joueurs (le survoler le repère sur la carte). « 🙈 Cacher » dans la fenêtre des dégâts marche aussi.
 
 ## Classes
 

@@ -998,3 +998,15 @@ body:not(.is-mj) .map-fog { z-index: 11; }
   background: var(--panel, #2a2018); border: 1px solid var(--gold); border-radius: 8px; padding: 2px 4px; box-shadow: 0 4px 12px #000a; white-space: nowrap; }
 .objet-barre button { min-width: 26px; height: 24px; padding: 0 4px; font-size: 14px; line-height: 1; }
 .objet-taille { font-size: 11px; color: var(--muted, #b8a88a); padding: 0 4px; }
+
+/* ----------------------------------------------------------- ennemis montrés / cachés un par un */
+.ennemis-pop { position: absolute; top: 48px; right: 10px; z-index: 30; width: 300px; max-height: 60vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--gold); border-radius: var(--radius); padding: 10px; box-shadow: 0 10px 30px #000c; }
+.ennemis-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ennemis-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ennemi { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #6be36b55; background: #1f5a2e40; }
+.ennemi:hover { border-color: var(--gold-2); }
+.ennemi.cache { border-color: #0000; background: #00000040; opacity: .7; }
+.ennemi.vaincu span.grow { text-decoration: line-through; }
+.ennemi-etat { font-size: 12px; white-space: nowrap; }
+.token.repere::after { content: ""; position: absolute; inset: -14%; border-radius: 50%; border: 3px solid var(--gold-2); box-shadow: 0 0 16px var(--gold-2); pointer-events: none; }
