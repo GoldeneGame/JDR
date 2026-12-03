@@ -102,7 +102,7 @@ function rollFormula(formula) {
 const defaultState = () => ({
   characters: {},
   scenes: [],
-  scene: { actif: null, grille: true, cellule: 70, echellePions: 1 },
+  scene: { actif: null, grille: true, cellule: 70, metresCase: 1.5, echellePions: 1 },
   tokens: {},
   initiative: { entries: [], actif: null, round: 1 },
   log: [],
@@ -1214,8 +1214,9 @@ io.on('connection', (socket) => {
     save();
   }));
 
-  socket.on('scene:grille', mjOnly(({ grille, cellule, echelle } = {}) => {
+  socket.on('scene:grille', mjOnly(({ grille, cellule, echelle, metres } = {}) => {
     if (grille !== undefined) state.scene.grille = !!grille;
+    if (metres !== undefined) { const m = Number(metres); if (Number.isFinite(m) && m > 0) state.scene.metresCase = Math.min(100, m); }
     if (echelle !== undefined) {
       const s = activeScene();
       if (s) s.echellePions = echelleOk(echelle, echelleOk(s.echellePions));

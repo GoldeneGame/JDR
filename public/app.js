@@ -346,6 +346,34 @@ function renderTokens() {
   for (const [id, e] of tokenEls) if (!seen.has(id)) { e.remove(); tokenEls.delete(id); }
 }
 
+// ------------------------------------------------------------------ distance parcourue
+/** Distance en mètres entre deux positions (en % de la carte), à vol d'oiseau. */
+function distanceMetres(a, b) {
+  const dx = ((b.x - a.x) / 100) * imgSize.w;
+  const dy = ((b.y - a.y) / 100) * imgSize.h;
+  return (Math.hypot(dx, dy) / S.scene.cellule) * (S.scene.metresCase || 1.5);
+}
+const fmtMetres = (m) => (Math.round(m * 10) / 10).toLocaleString('fr-FR') + ' m';
+
+/** Trace le trajet du pion déplacé et sa longueur, comparée à sa vitesse s'il en a une. */
+function showRuler(t, a, b) {
+  const m = distanceMetres(a, b);
+  const c = t.ownerId && S.characters[t.ownerId];
+  const vitesse = (c && Number(c.vitesse)) || Number(t.vitesse) || 0;
+  const trop = vitesse > 0 && m > vitesse + 0.05;
+  const line = $('#move-ruler-line');
+  line.setAttribute('x1', a.x + '%'); line.setAttribute('y1', a.y + '%');
+  line.setAttribute('x2', b.x + '%'); line.setAttribute('y2', b.y + '%');
+  const lab = $('#move-ruler-label');
+  lab.textContent = vitesse ? `${fmtMetres(m)} / ${fmtMetres(vitesse)}` : fmtMetres(m);
+  lab.style.left = (a.x + b.x) / 2 + '%';
+  lab.style.top = (a.y + b.y) / 2 + '%';
+  $('#move-ruler').classList.toggle('trop', trop);
+  lab.classList.toggle('trop', trop);
+  $('#move-ruler').hidden = lab.hidden = m < 0.05;
+}
+function hideRuler() { $('#move-ruler').hidden = $('#move-ruler-label').hidden = true; }
+
 function onTokenDown(ev) {
   const e = ev.currentTarget;
   const id = e.dataset.id;
@@ -360,10 +388,12 @@ function onTokenDown(ev) {
     const r = $('#map').getBoundingClientRect();
     return { x: clamp(((pe.clientX - r.left) / r.width) * 100, 0, 100), y: clamp(((pe.clientY - r.top) / r.height) * 100, 0, 100) };
   };
+  const start = { x: t.x, y: t.y };
   const move = (pe) => {
     const p = pos(pe);
     e.style.left = p.x + '%';
     e.style.top = p.y + '%';
+    showRuler(t, start, p);
     const now = Date.now();
     if (now - last > 60) { last = now; socket.emit('token:move', { id, ...p }); }
   };
@@ -375,6 +405,7 @@ function onTokenDown(ev) {
     e.style.left = p.x + '%';
     e.style.top = p.y + '%';
     socket.emit('token:move', { id, ...p });
+    hideRuler();
     dragging = null;
     e.classList.remove('dragging');
   };
@@ -1023,6 +1054,7 @@ $('#scene-form').addEventListener('submit', (ev) => {
 $('#scene-none').addEventListener('click', () => socket.emit('scene:activer', { id: null }));
 $('#grid-on').addEventListener('change', (ev) => socket.emit('scene:grille', { grille: ev.target.checked }));
 $('#grid-size').addEventListener('change', (ev) => socket.emit('scene:grille', { cellule: ev.target.value }));
+$('#grid-metres').addEventListener('change', (ev) => socket.emit('scene:grille', { metres: String(ev.target.value).replace(',', '.') }));
 // échelle de tous les pions de la carte : aperçu immédiat, envoi au lâcher du curseur
 $('#pions-echelle').addEventListener('input', (ev) => {
   S.scene.echellePions = ev.target.value / 100;
@@ -1075,6 +1107,7 @@ function renderMj() {
     $('#pions-echelle-val').textContent = pc + ' %';
   }
   if (document.activeElement !== $('#grid-size')) $('#grid-size').value = Math.round(S.scene.cellule);
+  if (document.activeElement !== $('#grid-metres')) $('#grid-metres').value = S.scene.metresCase || 1.5;
 
   // Pions
   const tokens = Object.values(S.tokens).sort((a, b) => (!!a.ownerId === !!b.ownerId ? a.label.localeCompare(b.label) : a.ownerId ? -1 : 1));

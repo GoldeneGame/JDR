@@ -880,3 +880,14 @@ body:not(.is-mj) .map-fog { z-index: 11; }
 .shade-painting #map, .shade-painting #map .token { cursor: cell; }
 #shade-niveaux button.active, #shade-forme button.active { border-color: var(--gold); color: var(--gold-2); background: var(--panel-2); }
 #shade-paint.active { background: #7a2020; border-color: #c04040; }
+
+/* règle de distance pendant le déplacement d'un pion */
+.move-ruler { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; overflow: visible; }
+.move-ruler[hidden] { display: none; }
+.move-ruler line { stroke: var(--gold-2); stroke-width: 3; stroke-dasharray: 8 6; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
+.move-ruler.trop line { stroke: #e0473a; }
+.move-ruler-label {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 13; white-space: nowrap;
+  background: #000c; color: #fff; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--gold);
+}
+.move-ruler-label.trop { border-color: #e0473a; color: #ffb3ab; }
