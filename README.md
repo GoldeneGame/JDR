@@ -210,6 +210,8 @@ Change le mot de passe du MJ avant de partager le lien sur Internet. Relance l'a
 - **Taille des pions sur cette carte** (🎬 Séance → Cartes → Grille) : grossit ou réduit tous les pions de la carte active
   (25 à 400 %), pour qu'ils collent aux cases dessinées sur ton image. Chaque carte garde son réglage.
 - **Déplacement libre** : pions et personnages se posent exactement où tu les lâches, sans case par case.
+- **Déplacer sa vue** : attrape la carte au clic gauche (sur une zone vide) et fais-la glisser quand elle est zoomée.
+  Seule ta vue bouge, pas celle des autres joueurs ; les pions suivent la carte.
 - **Distance en mètres** : pendant qu'on déplace un pion, un trait pointillé relie son point de départ et affiche la distance parcourue
   (à vol d'oiseau). Pour un personnage, elle est comparée à sa vitesse et passe en rouge au-delà. L'échelle se règle
   dans 🎬 Séance → Cartes → Grille (**1 case = 1,5 m** par défaut).

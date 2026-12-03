@@ -275,6 +275,44 @@ $('#map-viewport').addEventListener('wheel', (ev) => {
   setZoom(zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1));
 }, { passive: false });
 
+// Attraper la carte au clic gauche pour déplacer sa propre vue (défilement local : rien n'est envoyé aux autres).
+// Les pions sont dans la carte, ils suivent. Les outils (pinceau, brouillard, lumières…) et les pions gardent la main :
+// ils annulent le clic (preventDefault), et le glisser ne démarre qu'après quelques pixels, pour laisser passer les clics.
+{
+  const vp = $('#map-viewport');
+  vp.addEventListener('pointerdown', (down) => {
+    if (down.button !== 0 || down.pointerType === 'touch') return;
+    const x0 = down.clientX;
+    const y0 = down.clientY;
+    const sx = vp.scrollLeft;
+    const sy = vp.scrollTop;
+    let actif = false;
+    const move = (ev) => {
+      if (!actif) {
+        if (down.defaultPrevented || dragging || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        actif = true;
+        vp.classList.add('panning');
+      }
+      vp.scrollLeft = sx - (ev.clientX - x0);
+      vp.scrollTop = sy - (ev.clientY - y0);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      if (!actif) return;
+      vp.classList.remove('panning');
+      // pas de clic parasite (porte, pion…) à la fin du glisser
+      const avale = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      addEventListener('click', avale, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', avale, true), 50);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  });
+}
+
 const canMove = (t) => me.role === 'mj' || (t.ownerId && t.ownerId === me.charId);
 
 function activeTokenIds() {

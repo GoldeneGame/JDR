@@ -971,3 +971,7 @@ body:not(.is-mj) .map-fog { z-index: 11; }
     linear-gradient(-38deg, #0000 48.8%, #1a0000 49.4% 50.6%, #0000 51.2%),
     linear-gradient(15deg, #0000 49%, #ff4a3a66 49.6% 50.4%, #0000 51%); }
 @keyframes critFissure { 0% { clip-path: inset(0 50% 0 50%); } 20% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+
+/* glisser la carte pour déplacer sa vue */
+.map-viewport { cursor: grab; }
+.map-viewport.panning, .map-viewport.panning * { cursor: grabbing !important; user-select: none; }
