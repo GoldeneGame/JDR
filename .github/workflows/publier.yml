@@ -19,6 +19,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tout l'historique : les notes listent les commits depuis la release précédente
 
       - uses: actions/setup-node@v4
         with:
@@ -37,7 +39,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$(node -p "require('./package.json').version")-${{ github.run_number }}"
-          git log -1 --pretty=%B > notes.txt
+          # Nouveautés : tous les commits depuis la release précédente (le plus récent en premier),
+          # sans les lignes « Co-Authored-By ». Winton les affiche avant d'installer la mise à jour.
+          PREV="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then RANGE="$PREV..HEAD"; else RANGE="-1"; fi
+          git log $RANGE --no-merges --format='%s%n%n%b%n' | grep -vi '^co-authored-by:' | cat -s > notes.txt
+          [ -s notes.txt ] || git log -1 --pretty=%B > notes.txt
           gh release create "$TAG" dist/LaTaverne.exe \
             --title "La Taverne $TAG" \
             --notes-file notes.txt \
