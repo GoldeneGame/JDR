@@ -190,6 +190,9 @@ Change le mot de passe du MJ avant de partager le lien sur Internet. Relance l'a
 - **Distance en mètres** : pendant qu'on déplace un pion, un trait pointillé relie son point de départ et affiche la distance parcourue
   (à vol d'oiseau). Pour un personnage, elle est comparée à sa vitesse et passe en rouge au-delà. L'échelle se règle
   dans 🎬 Séance → Cartes → Grille (**1 case = 1,5 m** par défaut).
+- **Rayon de vue** (MJ, onglet **Pion**) : distance en mètres jusqu'où un pion voit. Un pion de joueur révèle le brouillard
+  dans ce rayon en se déplaçant ; vide = portée de vue de la carte. De nuit, la vue reste limitée par la lumière,
+  sans dépasser ce rayon. Le rayon s'affiche en cercle bleu pendant le déplacement du pion.
 
 ## Séance : slides et cartes à la suite
 

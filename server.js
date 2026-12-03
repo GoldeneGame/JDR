@@ -636,8 +636,13 @@ function explorer(t) {
   const b = sc && sc.brouillard;
   if (!b || !b.actif || !b.auto || !t.ownerId) return false;
   const e = sc.eclairage;
-  let R = b.vue;
-  if (e && e.actif && e.nuit > 0.3) R = Math.max(1.5, PORTEE_LUMIERE[t.lumiere] || 0, t.vision || 0);
+  // rayon de vue propre au pion (en mètres, fixé par le MJ), sinon la portée de la carte (en cases)
+  const propre = t.vue > 0 ? t.vue / (state.scene.metresCase || 1.5) : 0;
+  let R = propre || b.vue;
+  if (e && e.actif && e.nuit > 0.3) {
+    R = Math.max(1.5, PORTEE_LUMIERE[t.lumiere] || 0, t.vision || 0);
+    if (propre) R = Math.min(R, Math.max(1.5, propre)); // de nuit, la lumière ne fait pas voir plus loin que son rayon
+  }
   const cx = (t.x / 100) * b.cols * b.fx;
   const cy = (t.y / 100) * b.rows * b.fy;
   const wall = (c, r) => MURS_SOL.has((sc.sol && sc.sol[c + ',' + r]) || sc.fond) || porteFermee(sc, c, r);
@@ -940,6 +945,18 @@ io.on('connection', (socket) => {
     broadcastState();
     save();
   });
+
+  // Rayon de vue d'un pion, en mètres (le MJ seul) ; vide = portée de vue de la carte
+  socket.on('token:vue', mjOnly(({ id, vue } = {}) => {
+    const t = state.tokens[id];
+    if (!t) return;
+    const m = Number(String(vue ?? '').replace(',', '.'));
+    if (vue === '' || vue === null || !(m > 0)) delete t.vue;
+    else t.vue = Math.round(Math.min(300, m) * 10) / 10;
+    if (explorer(t)) broadcastSoon();
+    broadcastState();
+    save();
+  }));
 
   // ---- portes : le MJ ouvre, ferme et verrouille ; un joueur ouvre une porte proche de son pion
   socket.on('porte:basculer', ({ c, r } = {}, ack) => {

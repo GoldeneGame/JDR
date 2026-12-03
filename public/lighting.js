@@ -368,7 +368,15 @@ const Lumiere = (() => {
     if (!t) return;
     if (document.activeElement !== $('#pion-lumiere')) $('#pion-lumiere').value = t.lumiere || 'aucune';
     if (document.activeElement !== $('#pion-vision')) $('#pion-vision').value = String(t.vision || 0);
+    // rayon de vue (MJ) : vide = portée de la carte, rappelée en indication
+    const b = S.scene.brouillard;
+    const mc = S.scene.metresCase || 1.5;
+    const defCases = b && b.vue ? b.vue : 6;
+    $('#pion-vue').placeholder = String(Math.round(defCases * mc * 10) / 10).replace('.', ',');
+    if (document.activeElement !== $('#pion-vue')) $('#pion-vue').value = t.vue ? String(t.vue).replace('.', ',') : '';
+    $('#pion-vue-cases').textContent = t.vue ? `≈ ${Math.round((t.vue / mc) * 10) / 10} cases` : 'portée de la carte';
   }
+  $('#pion-vue').addEventListener('change', (ev) => { if (pionId) socket.emit('token:vue', { id: pionId, vue: ev.target.value.trim() }); });
 
   socket.on('state', () => { refresh(); renderPionLumiere(); });
   socket.on('map:patch', () => { wallsKey = ''; });

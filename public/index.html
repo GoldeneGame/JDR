@@ -153,7 +153,7 @@
             <div id="shade-rect" class="fog-rect cacher" hidden></div>
             <div id="light-markers" class="light-markers mj-only" hidden></div>
             <canvas id="map-fog" class="map-fog" hidden></canvas>
-            <svg id="move-ruler" class="move-ruler" hidden><line id="move-ruler-line"></line></svg>
+            <svg id="move-ruler" class="move-ruler" preserveAspectRatio="none" hidden><circle id="move-ruler-vue"></circle><line id="move-ruler-line"></line></svg>
             <div id="move-ruler-label" class="move-ruler-label" hidden></div>
             <div id="fog-rect" class="fog-rect" hidden></div>
           </div>
@@ -333,6 +333,8 @@
             </select>
           </label>
           <p class="muted tiny">Visible quand le MJ active l'éclairage de la carte. La vision dans le noir montre les alentours en pénombre, à toi seul.</p>
+          <label class="check mj-only" title="Distance jusqu'où ce pion voit : il révèle le brouillard dans ce rayon en se déplaçant. Vide = portée de vue de la carte.">
+            Rayon de vue <input type="text" inputmode="decimal" id="pion-vue" class="w70"> m <span id="pion-vue-cases" class="muted tiny"></span></label>
 
           <h3>Forme</h3>
           <div id="pion-formes" class="choices"></div>

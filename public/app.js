@@ -355,15 +355,32 @@ function distanceMetres(a, b) {
 }
 const fmtMetres = (m) => (Math.round(m * 10) / 10).toLocaleString('fr-FR') + ' m';
 
+/** Rayon de vue d'un pion, en cases : le sien (fixé par le MJ, en mètres), sinon la portée d'exploration de la carte. 0 = pas de cercle. */
+function rayonVueCases(t) {
+  if (t.vue > 0) return t.vue / (S.scene.metresCase || 1.5);
+  const b = S.scene.brouillard;
+  return b && b.actif && b.auto && t.ownerId ? b.vue || 6 : 0;
+}
+
 /** Trace le trajet du pion déplacé et sa longueur, comparée à sa vitesse s'il en a une. */
 function showRuler(t, a, b) {
   const m = distanceMetres(a, b);
   const c = t.ownerId && S.characters[t.ownerId];
   const vitesse = (c && Number(c.vitesse)) || Number(t.vitesse) || 0;
   const trop = vitesse > 0 && m > vitesse + 0.05;
+  const svg = $('#move-ruler');
+  svg.setAttribute('viewBox', `0 0 ${imgSize.w} ${imgSize.h}`);
   const line = $('#move-ruler-line');
   line.setAttribute('x1', a.x + '%'); line.setAttribute('y1', a.y + '%');
   line.setAttribute('x2', b.x + '%'); line.setAttribute('y2', b.y + '%');
+  // rayon de vue autour de la nouvelle position
+  const vue = rayonVueCases(t);
+  const circ = $('#move-ruler-vue');
+  circ.style.display = vue ? '' : 'none';
+  if (vue) {
+    circ.setAttribute('cx', (b.x / 100) * imgSize.w); circ.setAttribute('cy', (b.y / 100) * imgSize.h);
+    circ.setAttribute('r', vue * S.scene.cellule);
+  }
   const lab = $('#move-ruler-label');
   lab.textContent = vitesse ? `${fmtMetres(m)} / ${fmtMetres(vitesse)}` : fmtMetres(m);
   lab.style.left = (a.x + b.x) / 2 + '%';
