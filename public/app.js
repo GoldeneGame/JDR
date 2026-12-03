@@ -346,18 +346,6 @@ function renderTokens() {
   for (const [id, e] of tokenEls) if (!seen.has(id)) { e.remove(); tokenEls.delete(id); }
 }
 
-/** Aimante un pion au centre des cases (si la grille est affichée). */
-function snap(p, t) {
-  if (!S.scene.grille) return p;
-  const cell = S.scene.cellule;
-  // nombre de cases couvertes : impair = centré sur une case, pair = sur une intersection
-  const n = Math.max(1, Math.round(t.taille * (S.scene.echellePions || 1)));
-  const off = n % 2 ? 0.5 : 0;
-  const sx = (Math.round((p.x / 100) * imgSize.w / cell - off) + off) * cell;
-  const sy = (Math.round((p.y / 100) * imgSize.h / cell - off) + off) * cell;
-  return { x: clamp((sx / imgSize.w) * 100, 0, 100), y: clamp((sy / imgSize.h) * 100, 0, 100) };
-}
-
 function onTokenDown(ev) {
   const e = ev.currentTarget;
   const id = e.dataset.id;
@@ -383,8 +371,7 @@ function onTokenDown(ev) {
     e.removeEventListener('pointermove', move);
     e.removeEventListener('pointerup', up);
     e.removeEventListener('pointercancel', up);
-    // Alt enfoncé au lâcher : inverse le mode (aimanté si libre, libre si aimanté)
-    const p = pe.altKey !== !!S.scene.aimantCases ? snap(pos(pe), t) : pos(pe);
+    const p = pos(pe);
     e.style.left = p.x + '%';
     e.style.top = p.y + '%';
     socket.emit('token:move', { id, ...p });
@@ -1036,7 +1023,6 @@ $('#scene-form').addEventListener('submit', (ev) => {
 $('#scene-none').addEventListener('click', () => socket.emit('scene:activer', { id: null }));
 $('#grid-on').addEventListener('change', (ev) => socket.emit('scene:grille', { grille: ev.target.checked }));
 $('#grid-size').addEventListener('change', (ev) => socket.emit('scene:grille', { cellule: ev.target.value }));
-$('#grid-snap').addEventListener('change', (ev) => socket.emit('scene:grille', { aimant: ev.target.checked }));
 // échelle de tous les pions de la carte : aperçu immédiat, envoi au lâcher du curseur
 $('#pions-echelle').addEventListener('input', (ev) => {
   S.scene.echellePions = ev.target.value / 100;
@@ -1083,8 +1069,6 @@ function renderMj() {
 
   // Grille
   $('#grid-on').checked = S.scene.grille;
-  $('#grid-snap').checked = !!S.scene.aimantCases;
-  $('#grid-snap').disabled = !S.scene.grille;
   if (document.activeElement !== $('#pions-echelle')) {
     const pc = Math.round((S.scene.echellePions || 1) * 100);
     $('#pions-echelle').value = pc;
