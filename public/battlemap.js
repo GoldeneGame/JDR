@@ -677,7 +677,7 @@ mapEl.addEventListener('contextmenu', (ev) => { if (edit.on) ev.preventDefault()
 mapEl.addEventListener('pointerleave', () => { $('#map-cursor').hidden = true; });
 mapEl.addEventListener('pointermove', (ev) => { if (edit.on && S.scene.id && !mapEl.hasPointerCapture(ev.pointerId)) showCursor(cellFromEvent(ev)); });
 mapEl.addEventListener('pointerdown', (ev) => {
-  if (!edit.on || !S.scene.id || ev.button > 2) return;
+  if (!edit.on || !S.scene.id || ev.button > 2 || edit.outil === 'deplacer') return; // ✋ : géré par decor-libre.js
   ev.preventDefault();
   const val = ev.button === 2 ? null : edit.val; // clic droit = gomme
   const start = cellFromEvent(ev);

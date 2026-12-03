@@ -74,6 +74,7 @@
         <button id="zoom-in" class="small" title="Zoomer">+</button>
         <button id="zoom-fit" class="small">Ajuster</button>
         <button id="btn-attaque" class="small" title="Attaquer un pion avec un coup animé (ou clic droit sur la cible)">⚔ Attaquer</button>
+        <button id="btn-sort" class="small" title="Lancer un sort de zone (boule de feu, cône de froid, éclair…)">✨ Sort de zone</button>
         <span class="muted hint-drag">Glisse ton pion pour te déplacer · Glisse la carte pour déplacer ta vue · Ctrl + molette pour zoomer</span>
         <button id="ennemis-cacher" class="small mj-only" title="Cacher tous les ennemis aux joueurs">🙈 Ennemis</button>
         <button id="ennemis-montrer" class="small mj-only" title="Révéler tous les ennemis aux joueurs">👁 Ennemis</button>
@@ -95,6 +96,7 @@
               <button type="button" class="chip" data-outil="ligne" title="Glisser pour tracer une ligne droite (murs, palissades, rivières)">╱ Ligne</button>
               <button type="button" class="chip" data-outil="salle" title="Glisser pour créer une salle : murs sur le pourtour, sol choisi à l'intérieur (dalles par défaut). Choisis Mur, Roche, Palissade ou Forêt dense pour changer le type de murs.">🏠 Salle</button>
               <button type="button" class="chip" data-outil="remplir" title="Remplir toute une zone identique">🪣 Remplir</button>
+              <button type="button" class="chip" data-outil="deplacer" title="Attrape un objet du décor pour le déplacer librement. Molette : agrandir ou réduire ; Maj + molette : tourner ; clic droit : retirer.">✋ Déplacer</button>
               <span id="me-brush" class="me-sizes">
                 <button type="button" class="chip" data-taille="1">1</button><button type="button" class="chip" data-taille="2">2</button><button type="button" class="chip" data-taille="3">3</button>
               </span>
@@ -148,6 +150,7 @@
             <canvas id="map-tiles" class="map-tiles" hidden></canvas>
             <div id="map-grid" class="map-grid"></div>
             <div id="map-cursor" class="map-cursor" hidden></div>
+            <div id="objets-layer" class="objets-layer"></div>
             <div id="door-layer" class="door-layer"></div>
             <div id="tokens" class="tokens"></div>
             <canvas id="map-light" class="map-light" hidden></canvas>
@@ -158,6 +161,7 @@
             <canvas id="map-fog" class="map-fog" hidden></canvas>
             <svg id="move-ruler" class="move-ruler" preserveAspectRatio="none" hidden><circle id="move-ruler-vue"></circle><line id="move-ruler-line"></line></svg>
             <div id="move-ruler-label" class="move-ruler-label" hidden></div>
+            <svg id="zone-gabarit" class="zone-gabarit" preserveAspectRatio="none" hidden></svg>
             <div id="fog-rect" class="fog-rect" hidden></div>
           </div>
         </div>
@@ -702,6 +706,36 @@
   </form>
 </div>
 
+<div id="sort-pop" class="dmg-pop atk-pop" hidden>
+  <div class="dmg-head"><strong>✨ Sort de zone</strong><button id="sort-close" class="tiny-btn" type="button" title="Fermer (Échap)">✕</button></div>
+  <form id="sort-form" class="col">
+    <label class="check">Lanceur <select id="sort-de" class="grow"></select></label>
+    <div id="sort-liste" class="atk-coups"></div>
+    <div class="row wrap">
+      <label class="check">Nom <input id="sort-nom" maxlength="40" class="grow"></label>
+      <label class="check">Forme <select id="sort-forme">
+        <option value="sphere">⭕ Sphère / cylindre</option><option value="cube">⬛ Cube</option>
+        <option value="cone">🔺 Cône (depuis le lanceur)</option><option value="ligne">➖ Ligne (depuis le lanceur)</option>
+      </select></label>
+      <label class="check" title="Rayon pour une sphère, côté pour un cube, longueur pour un cône ou une ligne"><span id="sort-taille-nom">Rayon</span> <input type="number" id="sort-taille" min="0.5" max="200" step="0.5" class="w70"> m</label>
+    </div>
+    <div class="row wrap">
+      <label class="check grow"><span id="sort-degats-nom">Dégâts</span> <input id="sort-degats" maxlength="40" class="grow" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="sort-soin"> Soins</label>
+    </div>
+    <div class="row wrap" id="sort-save-row">
+      <label class="check">Sauvegarde <select id="sort-save">
+        <option value="">Aucune</option><option value="dex">DEX</option><option value="con">CON</option><option value="sag">SAG</option>
+        <option value="for">FOR</option><option value="int">INT</option><option value="cha">CHA</option>
+      </select></label>
+      <label class="check">DD <input type="number" id="sort-dd" min="1" max="40" class="w70"></label>
+      <label class="check"><input type="checkbox" id="sort-moitie" checked> Moitié si réussie</label>
+    </div>
+    <p class="muted tiny">Place ensuite la zone sur la carte : elle suit la souris, les pions touchés s'illuminent. Clic pour lancer, Échap ou clic droit pour annuler.</p>
+    <button class="primary">🎯 Placer la zone sur la carte</button>
+  </form>
+</div>
+
 <!-- Projection d'une slide (tout le monde) -->
 <div id="projection" class="projection" hidden>
   <div id="projection-slide" class="slide-wrap"></div>
@@ -752,6 +786,8 @@
 <script src="music.js"></script>
 <script src="combat.js"></script>
 <script src="attaque.js"></script>
+<script src="sorts.js"></script>
+<script src="decor-libre.js"></script>
 <script src="classes.js"></script>
 <script src="levelup.js"></script>
 </body>

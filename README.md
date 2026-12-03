@@ -72,6 +72,10 @@ Bouton **🖌 Éditer la carte** (au-dessus de la carte) ou menu **🎬 Séance 
 
 - **Pinceau** (taille 1, 2 ou 3 cases), **Rectangle** (glisse pour remplir une zone), **Ligne** (droite horizontale ou verticale, idéale pour les murs), **Salle** (murs sur le pourtour + sol à l'intérieur, en un seul geste), **Remplir** (toute une zone identique) ;
 - **Sol** : herbe, sous-bois, terre, sable, neige, pavés, dalles, plancher, tapis, eau, eau profonde, marais, glace, lave, gouffre, mur, roche ;
+- **✋ Déplacer** (outil de l'éditeur) : attrape un objet du décor pour le poser où tu veux, hors des cases.
+  Molette sur l'objet : l'agrandir ou le réduire (¼ de case à 10 cases) ; Maj + molette : le tourner ; clic droit ou Suppr : le retirer.
+  Une petite barre (− + ⟲ ⟳ 🗑) apparaît sous l'objet sélectionné. Les portes restent dans leur case.
+  Un objet qui éclaire (brasero, cheminée…) éclaire plus loin quand on l'agrandit.
 - **Décor** (plus de 120 éléments rangés par catégories, avec une recherche) : nature, camp & village, intérieur, donjon, trésors & objets,
   objets médiévaux dessinés vue de dessus (coffres, tables, lits, trône, cheminée, tonneaux, étal, enclume, forge, puits, charrette,
   autel, sarcophage, trappe, escalier, levier, cercle rituel…), marques… ;
@@ -160,6 +164,14 @@ un joueur seulement avec le sien.
   atteint la CA de la cible ; les dégâts sont alors lancés et appliqués automatiquement.
 - **20 naturel : réussite critique**, dés de dégâts doublés, avec une grande animation dorée. **1 naturel : échec critique**,
   le coup est raté, avec une animation rouge. Ces animations de critique accompagnent aussi tout jet de d20 sur la table.
+
+**Sorts de zone** : bouton **✨ Sort de zone** au-dessus de la carte (le MJ depuis n'importe quel pion, un joueur depuis le sien).
+Choisis un sort (boule de feu, mains brûlantes, cône de froid, éclair, vague tonnante, fracassement, tempête de grêle,
+colonne de flamme, nuage toxique, souffle de dragon, soins de groupe, ou un sort personnalisé) ; forme, taille, dégâts,
+sauvegarde et DD sont modifiables. **🎯 Placer la zone sur la carte** : le gabarit suit la souris (sphère et cube centrés
+sur le curseur, cône et ligne partant du lanceur), les pions touchés sont cerclés de rouge ; clic pour lancer, Échap ou clic droit
+pour annuler. Les dégâts sont lancés une fois, chaque cible fait son jet de sauvegarde (moitié des dégâts si réussi),
+la zone s'embrase chez tout le monde et le journal récapitule qui a réussi ou raté. Les soins de groupe soignent tout le monde dans la zone.
 
 **Clans** : chaque pion est dans l'**🛡 Équipe**, chez les **👹 Monstres** ou parmi les **🧑 PNJ**. Son étiquette prend la couleur
 de son clan (vert, rouge, ocre) pour voir d'un coup d'œil qui est avec qui. Le MJ le choisit à la création du pion,

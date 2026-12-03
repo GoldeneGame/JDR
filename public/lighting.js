@@ -113,6 +113,13 @@ const Lumiere = (() => {
         const [c, r] = k.split(',').map(Number);
         list.push({ id: 'd' + k, x: ((c + 0.5) * cell / imgSize.w) * 100, y: ((r + 0.5) * cell / imgSize.h) * 100, def: LUM[tp], r: LUM[tp].r, d: LUM[tp].d, ombres: true });
       }
+      // objets libres qui éclairent (cheminée, brasero… déplacés par le MJ) : la lumière grandit avec l'objet
+      for (const o of S.scene.objets || []) {
+        const tp = DECO_LUM[o.k];
+        if (!tp) continue;
+        const f = Math.max(1, o.taille || 1);
+        list.push({ id: 'o' + o.id, x: o.x, y: o.y, def: LUM[tp], r: LUM[tp].r * f, d: LUM[tp].d * f, ombres: true });
+      }
       let n = 0;
       for (const [k, v] of Object.entries(S.scene.sol)) {
         if (!SOL_LUM[v] || n++ > 300) continue;

@@ -259,6 +259,7 @@ function layoutMap() {
   grid.style.backgroundSize = `${c}px ${c}px`;
   $('#zoom-val').textContent = Math.round(zoom * 100) + '%';
   renderTokens();
+  if (typeof renderObjets === 'function') renderObjets();
 }
 
 function setZoom(z) { zoom = clamp(z, 0.1, 4); if (S) layoutMap(); }
@@ -426,9 +427,10 @@ function showRuler(t, a, b) {
   lab.style.top = (a.y + b.y) / 2 + '%';
   $('#move-ruler').classList.toggle('trop', trop);
   lab.classList.toggle('trop', trop);
-  $('#move-ruler').hidden = lab.hidden = m < 0.05;
+  lab.hidden = m < 0.05;
+  $('#move-ruler').toggleAttribute('hidden', m < 0.05); // SVG : la propriété .hidden n'existe pas
 }
-function hideRuler() { $('#move-ruler').hidden = $('#move-ruler-label').hidden = true; }
+function hideRuler() { $('#move-ruler').toggleAttribute('hidden', true); $('#move-ruler-label').hidden = true; }
 
 function onTokenDown(ev) {
   const e = ev.currentTarget;

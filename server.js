@@ -466,6 +466,7 @@ function viewFor(so) {
       fond: active ? active.fond || null : null,
       sol: (active && active.sol) || {},
       deco: (active && active.deco) || {},
+      objets: (active && active.objets) || [],
       portes: (active && active.portes) || {},
       eclairage: active ? eclairageDe(active) : defaultEclairage(),
       ombres: active && active.ombres && /[1-4]/.test(active.ombres.niv) ? { cols: active.ombres.cols, rows: active.ombres.rows,
@@ -566,6 +567,58 @@ function jetDegats(formule, crit) {
 }
 const caDe = (t) => { const c = t.ownerId && state.characters[t.ownerId]; return c ? c.ca : t.pvMax ? t.ca : null; };
 const horsCombat = (t) => { const c = t.ownerId && state.characters[t.ownerId]; return c ? c.pv <= 0 : t.pvMax ? t.pv <= 0 : false; };
+
+// ---------------------------------------------------------------- sorts de zone : dégâts (ou soins) sur tous les pions d'une zone
+const SAUVEGARDES = { for: 'FOR', dex: 'DEX', con: 'CON', int: 'INT', sag: 'SAG', cha: 'CHA' };
+const FORMES_ZONE = ['sphere', 'cube', 'cone', 'ligne'];
+/** Modificateur de sauvegarde d'un pion : sa fiche pour un joueur, la Dextérité du bestiaire pour un monstre. */
+function modSauvegarde(t, k) {
+  const c = t.ownerId && state.characters[t.ownerId];
+  if (c) return Math.floor(((Number(c.stats[k]) || 10) - 10) / 2);
+  const m = t.modele && BESTIAIRE.find((x) => x.id === t.modele);
+  return m && k === 'dex' ? m.dex || 0 : 0;
+}
+
+function lancerSortZone(a, sort, cibles, zone, from) {
+  let d;
+  try { d = jetDegats(sort.degats, false); } catch (e) { return e.message; }
+  const public_ = visibleJoueurs(a);
+  const vis = public_ ? null : [];
+  if (d.roll) addLog({ type: 'roll', from, label: `${a.label} ✨ ${sort.nom}${sort.soin ? ' (soins)' : ''}`, roll: d.roll, secret: !public_, visibleTo: vis });
+
+  // jets de sauvegarde de chaque cible (dés lancés par le serveur)
+  const res = cibles.map((t) => {
+    if (sort.soin || !sort.save) return { t, n: d.total };
+    const m = modSauvegarde(t, sort.save);
+    const jet = crypto.randomInt(1, 21);
+    const ok = jet !== 1 && (jet === 20 || jet + m >= sort.dd);
+    return { t, n: ok ? (sort.moitie ? Math.floor(d.total / 2) : 0) : d.total, jet: jet + m, nat: jet, ok };
+  });
+
+  setTimeout(() => {
+    const fx = { de: a.id, sort: sort.cle, nom: sort.nom, couleur: sort.couleur, soin: !!sort.soin, zone, cibles: res.map((r) => r.t.id) };
+    for (const so of io.sockets.sockets.values()) if (so.data.role === 'mj' || (so.data.role && public_)) so.emit('sort:fx', fx);
+  }, ATTAQUE_FX_MS);
+
+  setTimeout(() => {
+    const ligne = (r) => (r.jet == null ? `${r.t.label} : ${r.n}`
+      : `${r.t.label} ${r.ok ? '✓ réussit' : '✗ rate'} (${r.jet}${r.nat === 20 ? ' nat. 20' : r.nat === 1 ? ' nat. 1' : ''}) → ${r.n}`);
+    const tete = `✨ ${sort.nom} de ${a.label}${sort.save && !sort.soin ? ` (sauvegarde ${SAUVEGARDES[sort.save]} DD ${sort.dd})` : ''}`;
+    const vus = res.filter((r) => visibleJoueurs(r.t));
+    if (!res.length) addLog({ type: 'combat', text: `${tete} : personne dans la zone.`, visibleTo: vis });
+    else if (public_) {
+      if (vus.length) addLog({ type: 'combat', soin: !!sort.soin, text: `${tete} : ${vus.map(ligne).join(' · ')}` });
+      if (vus.length < res.length) addLog({ type: 'combat', soin: !!sort.soin, text: `${tete} (cibles cachées) : ${res.filter((r) => !visibleJoueurs(r.t)).map(ligne).join(' · ')}`, visibleTo: [] });
+    } else addLog({ type: 'combat', soin: !!sort.soin, text: `${tete} : ${res.map(ligne).join(' · ')}`, visibleTo: [] });
+    for (const r of res) {
+      const cur = state.tokens[r.t.id];
+      if (cur && r.n > 0) applyHit(cur, r.n, !!sort.soin);
+    }
+    broadcastState();
+    save();
+  }, ATTAQUE_FX_MS + ATTAQUE_IMPACT_MS);
+  return null;
+}
 
 /** Résout une attaque : jet pour toucher, critique sur 20, échec critique sur 1 (coup raté), dégâts. */
 function resoudreAttaque(a, c, coup, bonus, formule, from) {
@@ -1009,6 +1062,65 @@ io.on('connection', (socket) => {
     ok(ack);
   });
 
+  // ---- sort de zone : le MJ depuis n'importe quel pion, un joueur depuis le sien ; les cibles sont les pions dans la zone
+  socket.on('sort:zone', ({ de, sort, cibles, zone } = {}, ack) => {
+    const a = state.tokens[de];
+    if (!a) return fail(ack, 'Choisis qui lance le sort.');
+    if (!isMj() && (!a.ownerId || a.ownerId !== socket.data.charId)) return fail(ack, 'Tu ne peux lancer un sort qu\'avec ton propre pion.');
+    if (horsCombat(a)) return fail(ack, `${a.label} est hors de combat.`);
+    const s = sort && typeof sort === 'object' ? sort : {};
+    const propre = {
+      cle: str(s.cle, 30), nom: str(s.nom, 40).trim() || 'Sort de zone', degats: str(s.degats, 40).trim() || '1d6',
+      soin: !!s.soin, save: SAUVEGARDES[s.save] ? s.save : null, dd: num(s.dd, 1, 40, 13), moitie: s.moitie !== false,
+      couleur: isColor(s.couleur) ? s.couleur : '#ff7a1a',
+    };
+    const list = [...new Set(Array.isArray(cibles) ? cibles : [])].slice(0, 60).map((id) => state.tokens[id])
+      .filter((t) => t && (isMj() || visibleJoueurs(t)));
+    const z = zone && typeof zone === 'object' ? zone : {};
+    const geo = {
+      forme: FORMES_ZONE.includes(z.forme) ? z.forme : 'sphere', taille: Math.min(200, Math.max(0.5, Number(z.taille) || 6)),
+      x: pct(z.x), y: pct(z.y), ox: pct(z.ox), oy: pct(z.oy),
+    };
+    const err = lancerSortZone(a, propre, list, geo, who());
+    if (err) return fail(ack, 'Dégâts : ' + err);
+    ok(ack, { n: list.length });
+  });
+
+  // ---- objets libres du décor : le MJ détache un objet de sa case, puis le déplace, l'agrandit, le tourne ou le retire
+  const objetDe = (id) => { const s = activeScene(); return s && (s.objets || []).find((o) => o.id === id); };
+  const tailleObjet = (v, def = 1) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(Math.min(10, Math.max(0.25, n)) * 20) / 20 : def; };
+  socket.on('objet:detacher', mjOnly(({ c, r, x, y } = {}, ack) => {
+    const s = activeScene();
+    const key = `${Number(c)},${Number(r)}`;
+    const k = s && s.deco && s.deco[key];
+    if (!k || k === PORTE) return fail(ack, 'Rien à déplacer ici.');
+    s.objets = s.objets || [];
+    if (s.objets.length >= 500) return fail(ack, 'Trop d\'objets sur cette carte.');
+    delete s.deco[key];
+    const o = { id: uid(), k, x: pct(x), y: pct(y), taille: 1, rot: 0 };
+    s.objets.push(o);
+    broadcastState();
+    save();
+    ok(ack, { id: o.id });
+  }));
+  socket.on('objet:modifier', mjOnly(({ id, x, y, taille, rot } = {}) => {
+    const o = objetDe(id);
+    if (!o) return;
+    if (x !== undefined) o.x = pct(x);
+    if (y !== undefined) o.y = pct(y);
+    if (taille !== undefined) o.taille = tailleObjet(taille, o.taille);
+    if (rot !== undefined) o.rot = ((Math.round(Number(rot) || 0) % 360) + 360) % 360;
+    broadcastState();
+    save();
+  }));
+  socket.on('objet:supprimer', mjOnly(({ id } = {}) => {
+    const s = activeScene();
+    if (!s || !s.objets) return;
+    s.objets = s.objets.filter((o) => o.id !== id);
+    broadcastState();
+    save();
+  }));
+
   // ---- le MJ cache ou révèle d'un coup tous les ennemis (monstres)
   socket.on('ennemis:cacher', mjOnly(({ cache } = {}) => {
     for (const t of Object.values(state.tokens)) if (campDe(t) === 'monstre') t.cache = !!cache;
@@ -1301,7 +1413,7 @@ io.on('connection', (socket) => {
     const s = activeScene();
     if (!s || !['sol', 'deco'].includes(calque)) return;
     s[calque] = {};
-    if (calque === 'deco') s.portes = {};
+    if (calque === 'deco') { s.portes = {}; s.objets = []; }
     broadcastState();
     save();
   }));
