@@ -65,6 +65,11 @@ function renderDegats() {
   const t = targets.length === 1 ? targets[0] : null;
   const box = $('#dmg-monster');
   box.replaceChildren();
+  if (t) {
+    box.append(
+      el('button', { type: 'button', class: 'small', title: 'Ce pion attaque une cible avec un coup animé', onclick: () => { closeDegats(); openAttaque(t.id, null); } }, '⚔ Attaquer avec'),
+      el('button', { type: 'button', class: 'small', title: t.cache ? 'Révéler ce pion aux joueurs' : 'Cacher ce pion aux joueurs', onclick: () => socket.emit('token:update', { id: t.id, cache: !t.cache }) }, t.cache ? '👁 Révéler' : '🙈 Cacher'));
+  }
   if (t && !t.ownerId) {
     box.append(
       t.attaque ? el('button', { type: 'button', class: 'small', title: `Lance 1d20 pour toucher, puis les dégâts (${t.degats || '—'})`, onclick: () => monsterAttack(t) }, `🎲 ${t.attaque}${t.degats ? ` · ${t.degats}` : ''}`) : null,

@@ -213,10 +213,17 @@ function freeSpot(taille = 1) {
   return { x: 10 + Math.random() * 40, y: 10 + Math.random() * 40 };
 }
 
-function createToken({ label, couleur, taille = 1, ownerId = null, cache = false, skin = null, stats = null }) {
+// ---------------------------------------------------------------- clans : qui est avec qui
+const CAMPS = ['equipe', 'monstre', 'pnj'];
+/** Clan d'un pion : celui fixé par le MJ, sinon équipe pour un joueur, monstre s'il a des PV, PNJ sinon. */
+const campDe = (t) => (CAMPS.includes(t.camp) ? t.camp : t.ownerId ? 'equipe' : t.pvMax ? 'monstre' : 'pnj');
+for (const t of Object.values(state.tokens)) t.camp = campDe(t); // anciennes parties : clan déduit
+
+function createToken({ label, couleur, taille = 1, ownerId = null, cache = false, skin = null, stats = null, camp = null }) {
   const t = {
     id: uid(), label: str(label, 30), couleur: isColor(couleur) ? couleur : '#8b1e1e',
     taille: tailleOk(taille), ownerId, cache: !!cache,
+    camp: CAMPS.includes(camp) ? camp : ownerId ? 'equipe' : stats ? 'monstre' : 'pnj',
     ...freeSpot(tailleOk(taille)),
     skin: normalizeSkin(skin || (ownerId ? { contenu: 'figurine', forme: 'socle', cadre: 'or' } : { cadre: 'simple' })),
   };
@@ -504,7 +511,7 @@ function addLog(entry) {
 const system = (text) => addLog({ type: 'system', text });
 
 /** Dégâts (ou soins) sur un pion : la fiche du joueur, ou les PV du monstre. */
-function applyHit(t, n, soin) {
+function applyHit(t, n, soin, fx = {}) {
   const c = t.ownerId && state.characters[t.ownerId];
   const visibleTo = visibleJoueurs(t) ? null : []; // monstre caché (ou dans le brouillard) : seul le MJ est informé
   let text;
@@ -537,8 +544,63 @@ function applyHit(t, n, soin) {
   }
   addLog({ type: 'combat', soin: !!soin, text, visibleTo });
   for (const so of io.sockets.sockets.values()) {
-    if (so.data.role === 'mj' || (so.data.role && visibleJoueurs(t))) so.emit('degats:effet', { id: t.id, n, soin: !!soin });
+    if (so.data.role === 'mj' || (so.data.role && visibleJoueurs(t))) so.emit('degats:effet', { ...fx, id: t.id, n, soin: !!soin });
   }
+}
+
+// ---------------------------------------------------------------- attaques : un pion en frappe un autre, avec un coup animé
+const COUPS = {
+  hache: 'hache', epee: 'épée', dague: 'dague', masse: 'masse', lance: 'lance', griffes: 'griffes', morsure: 'morsure', poing: 'poing',
+  arc: 'arc', arbalete: 'arbalète', javeline: 'javeline', fronde: 'fronde',
+  feu: 'trait de feu', givre: 'rayon de givre', eclair: 'éclair', acide: 'jet d\'acide', radiant: 'flamme sacrée', necrotique: 'trait nécrotique', projectile: 'projectile magique',
+};
+const ATTAQUE_FX_MS = 1500; // les dés roulent d'abord…
+const ATTAQUE_IMPACT_MS = 900; // …puis le coup part et touche
+const doublerDes = (f) => f.replace(/(\d*)d(\d+)/g, (_, n, d) => `${(parseInt(n || '1', 10)) * 2}d${d}`);
+/** Jet de dégâts : un nombre fixe, ou une formule (dés doublés en cas de critique). */
+function jetDegats(formule, crit) {
+  const f = String(formule || '').toLowerCase().replace(/\s+/g, '');
+  if (/^\d{1,4}$/.test(f)) return { total: parseInt(f, 10), roll: null };
+  const roll = rollFormula(crit ? doublerDes(f) : f);
+  return { total: Math.max(0, roll.total), roll };
+}
+const caDe = (t) => { const c = t.ownerId && state.characters[t.ownerId]; return c ? c.ca : t.pvMax ? t.ca : null; };
+const horsCombat = (t) => { const c = t.ownerId && state.characters[t.ownerId]; return c ? c.pv <= 0 : t.pvMax ? t.pv <= 0 : false; };
+
+/** Résout une attaque : jet pour toucher, critique sur 20, échec critique sur 1 (coup raté), dégâts. */
+function resoudreAttaque(a, c, coup, bonus, formule, from) {
+  const jet = rollFormula('1d20' + fmtMod(bonus));
+  const nat = jet.parts[0].rolls[0];
+  const ca = caDe(c);
+  let issue;
+  if (nat === 20) issue = 'critique';
+  else if (nat === 1) issue = 'echec';
+  else issue = ca == null || jet.total >= ca ? 'touche' : 'rate';
+
+  const public_ = visibleJoueurs(a) && visibleJoueurs(c);
+  const visibleTo = visibleJoueurs(a) ? null : [];
+  const nomCoup = COUPS[coup];
+  addLog({ type: 'roll', from, label: `${a.label} ⚔ ${c.label} (${nomCoup})`, roll: jet, secret: !!visibleTo, visibleTo });
+
+  setTimeout(() => {
+    const fx = { de: a.id, vers: c.id, cible: c.id, coup, issue, total: jet.total, nat };
+    for (const so of io.sockets.sockets.values()) if (so.data.role === 'mj' || (so.data.role && public_)) so.emit('attaque:fx', fx);
+  }, ATTAQUE_FX_MS);
+
+  setTimeout(() => {
+    const cur = state.tokens[c.id];
+    const vis = public_ ? null : [];
+    if (issue === 'rate') addLog({ type: 'combat', text: `🛡 ${a.label} manque ${c.label} (${jet.total}).`, visibleTo: vis });
+    else if (issue === 'echec') addLog({ type: 'combat', text: `💢 Échec critique ! ${a.label} rate lamentablement son coup.`, visibleTo: vis });
+    if (!cur || issue === 'rate' || issue === 'echec') return;
+    let d;
+    try { d = jetDegats(formule, issue === 'critique'); } catch { return; }
+    if (issue === 'critique') addLog({ type: 'combat', text: `⭐ Réussite critique ! ${a.label} frappe ${c.label} de toute sa force (dés de dégâts doublés).`, visibleTo: vis });
+    if (d.roll) addLog({ type: 'roll', from, label: `Dégâts${issue === 'critique' ? ' (critique)' : ''} sur ${cur.label}`, roll: d.roll, secret: !!vis, visibleTo: vis });
+    if (d.total > 0) applyHit(cur, d.total, false, { crit: issue === 'critique' });
+    broadcastState();
+    save();
+  }, ATTAQUE_FX_MS + ATTAQUE_IMPACT_MS);
 }
 
 // ---------------------------------------------------------------- battle maps (sol + décor peints case par case)
@@ -631,6 +693,15 @@ function visibleJoueurs(t) {
   const [c, r] = fogCell(b, t);
   if (c < 0 || r < 0 || c >= b.cols || r >= b.rows) return true;
   return b.vu[c + r * b.cols] === '1';
+}
+/** Ce point (en % de la carte) est-il sous le brouillard (case pas encore révélée) ? */
+function dansBrouillard(x, y) {
+  const sc = activeScene();
+  const b = sc && sc.brouillard;
+  if (!b || !b.actif || !b.vu) return false;
+  const [c, r] = fogCell(b, { x, y });
+  if (c < 0 || r < 0 || c >= b.cols || r >= b.rows) return false;
+  return b.vu[c + r * b.cols] !== '1';
 }
 /** Exploration : un pion de joueur révèle les cases qu'il voit (portée de vue, murs qui bloquent). Renvoie true si du nouveau. */
 function explorer(t) {
@@ -751,6 +822,8 @@ io.on('connection', (socket) => {
     const c = state.characters[id];
     if (!c || !patch || typeof patch !== 'object') return;
     if (!isMj() && socket.data.charId !== id) return;
+    // l'expérience et le niveau ne se changent que par le MJ
+    if (!isMj()) { patch = { ...patch }; delete patch.niveau; delete patch.xp; }
     const avant = { niveau: c.niveau, pvMax: c.pvMax };
     applyPatch(c, patch);
     if (c.niveau > avant.niveau) {
@@ -822,6 +895,8 @@ io.on('connection', (socket) => {
     const t = state.tokens[id];
     if (!t) return;
     if (!isMj() && t.ownerId !== socket.data.charId) return;
+    // un joueur ne peut pas poser son pion dans le brouillard : il reste à sa dernière place visible
+    if (!isMj() && dansBrouillard(pct(x), pct(y))) return socket.emit('token:bloque', { id, x: t.x, y: t.y });
     const avant = visibleJoueurs(t);
     t.x = pct(x);
     t.y = pct(y);
@@ -838,7 +913,7 @@ io.on('connection', (socket) => {
   socket.on('token:add', mjOnly((p = {}) => {
     if (!str(p.label, 30).trim()) return;
     const pv = Number(p.pv);
-    createToken({ label: p.label.trim(), couleur: p.couleur, taille: p.taille, cache: p.cache,
+    createToken({ label: p.label.trim(), couleur: p.couleur, taille: p.taille, cache: p.cache, camp: p.camp,
       stats: pv >= 1 ? { pv, ca: p.ca, attaque: p.attaque, degats: p.degats } : null });
     broadcastState();
     save();
@@ -851,6 +926,7 @@ io.on('connection', (socket) => {
     if ('couleur' in p && isColor(p.couleur)) t.couleur = p.couleur;
     if ('taille' in p) t.taille = tailleOk(p.taille, t.taille);
     if ('cache' in p) t.cache = !!p.cache;
+    if ('camp' in p && CAMPS.includes(p.camp)) t.camp = p.camp;
     if (!t.ownerId) {
       if ('pvMax' in p) { t.pvMax = num(p.pvMax, 1, 9999, t.pvMax || 10); if (t.pv == null) t.pv = t.pvMax; t.pv = Math.min(t.pv, t.pvMax); }
       if ('pv' in p && t.pvMax) { t.pv = num(p.pv, 0, t.pvMax, t.pv); t.mort = t.pv === 0; }
@@ -916,6 +992,29 @@ io.on('connection', (socket) => {
     broadcastState();
     save();
     ok(ack, { total });
+  }));
+
+  // ---- attaque d'un pion sur un autre : le MJ avec n'importe quel pion, un joueur avec le sien
+  socket.on('attaque', ({ de, cible, coup, bonus, degats } = {}, ack) => {
+    const a = state.tokens[de];
+    const c = state.tokens[cible];
+    if (!a || !c) return fail(ack, 'Choisis l\'attaquant et sa cible.');
+    if (a.id === c.id) return fail(ack, 'Un pion ne peut pas s\'attaquer lui-même.');
+    if (!isMj() && (!a.ownerId || a.ownerId !== socket.data.charId)) return fail(ack, 'Tu ne peux attaquer qu\'avec ton propre pion.');
+    if (!isMj() && !visibleJoueurs(c)) return fail(ack, 'Cible introuvable.');
+    if (horsCombat(a)) return fail(ack, `${a.label} est hors de combat.`);
+    const formule = str(degats, 40).trim() || '1d6';
+    try { jetDegats(formule); } catch (e) { return fail(ack, 'Dégâts : ' + e.message); }
+    resoudreAttaque(a, c, COUPS[coup] ? coup : 'epee', num(bonus, -20, 30, 0), formule, who());
+    ok(ack);
+  });
+
+  // ---- le MJ cache ou révèle d'un coup tous les ennemis (monstres)
+  socket.on('ennemis:cacher', mjOnly(({ cache } = {}) => {
+    for (const t of Object.values(state.tokens)) if (campDe(t) === 'monstre') t.cache = !!cache;
+    addLog({ type: 'system', text: cache ? '🙈 Ennemis cachés aux joueurs.' : '👁 Ennemis révélés aux joueurs.', visibleTo: [] });
+    broadcastState();
+    save();
   }));
 
   // Apparence d'un pion : son propriétaire ou le MJ

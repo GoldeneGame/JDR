@@ -203,5 +203,5 @@ function renderClasse(c) {
     el('div', { class: 'row wrap' },
       el('button', { type: 'button', class: 'small', title: 'Remplace caractéristiques, PV, CA, compétences, équipement, sorts et tenue du pion',
         onclick: () => { if (confirm(`Appliquer le kit de départ ${du(k)} ? Les caractéristiques, PV, CA, compétences, équipement et sorts actuels seront remplacés.`)) applyKit(c, k); } }, '⚡ Kit de départ'),
-      el('button', { type: 'button', class: 'small', disabled: c.niveau >= 20, title: `+1 niveau et +${pvParNiveau(k, c.stats.con)} PV max (moyenne du d${k.de} + mod. CON)`, onclick: () => levelUp(c, k) }, '⬆ Monter de niveau')));
+      me.role !== 'mj' ? null : el('button', { type: 'button', class: 'small', disabled: c.niveau >= 20, title: `+1 niveau et +${pvParNiveau(k, c.stats.con)} PV max (moyenne du d${k.de} + mod. CON)`, onclick: () => levelUp(c, k) }, '⬆ Monter de niveau')));
 }

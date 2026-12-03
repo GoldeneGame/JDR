@@ -108,6 +108,8 @@ Menu **🌫 Brouillard** (MJ), réglé carte par carte :
   ou de leur vision dans le noir : sans torche, on ne voit presque rien.
 - Les monstres et PNJ dans le brouillard ne sont **pas envoyés** aux joueurs (impossible de tricher) ; ils apparaissent
   dès que leur case est révélée, et les dégâts qu'ils subissent n'apparaissent pas dans le journal des joueurs.
+- **Un joueur ne peut pas poser son pion dans le brouillard** : il revient à sa dernière place visible. Seul le MJ peut
+  placer des pions dans une zone non révélée.
 
 ## Éclairage dynamique
 
@@ -148,6 +150,24 @@ Un pion personnalisé (menu **♟ Pions**) peut aussi recevoir des PV et une CA 
 Les joueurs voient les chiffres de dégâts s'envoler au-dessus des pions et l'état des monstres (barre de vie),
 mais pas leurs PV exacts.
 
+**Attaquer avec un coup animé** : bouton **⚔ Attaquer** au-dessus de la carte ; un joueur peut aussi faire un clic droit sur la
+cible. Le MJ attaque avec n'importe quel pion (bouton 🗡 de la liste des pions, ou « ⚔ Attaquer avec » dans la fenêtre des dégâts),
+un joueur seulement avec le sien.
+- Choisis la **cible**, le **coup** (hache, épée, dague, masse, lance, griffes, morsure, poing, arc, arbalète, javeline, fronde,
+  trait de feu, rayon de givre, éclair, acide, flamme sacrée, trait nécrotique, projectile magique), le bonus au toucher et les dégâts.
+  Les valeurs sont retenues pour chaque pion ; un monstre reprend son attaque du bestiaire.
+- Le d20 roule, puis le coup part sur la carte (fente au corps à corps, flèche, boule de feu, éclair…). Il touche si le total
+  atteint la CA de la cible ; les dégâts sont alors lancés et appliqués automatiquement.
+- **20 naturel : réussite critique**, dés de dégâts doublés, avec une grande animation dorée. **1 naturel : échec critique**,
+  le coup est raté, avec une animation rouge. Ces animations de critique accompagnent aussi tout jet de d20 sur la table.
+
+**Clans** : chaque pion est dans l'**🛡 Équipe**, chez les **👹 Monstres** ou parmi les **🧑 PNJ**. Son étiquette prend la couleur
+de son clan (vert, rouge, ocre) pour voir d'un coup d'œil qui est avec qui. Le MJ le choisit à la création du pion,
+dans la liste des pions ou dans l'onglet **Pion**.
+
+**Cacher les ennemis** : à tout moment, les boutons **🙈 Ennemis** / **👁 Ennemis** au-dessus de la carte cachent ou révèlent
+d'un coup tous les monstres ; « 🙈 Cacher » dans la fenêtre des dégâts le fait pour un seul pion.
+
 ## Classes
 
 Sur la fiche, choisis une **classe** dans la liste (ou « Autre » pour une classe libre). Une carte résume son dé de vie,
@@ -158,6 +178,7 @@ ses caractéristiques principales, ses sauvegardes et ses capacités.
   La montée de niveau se voit chez tout le monde : colonne de lumière dorée sur le pion, bannière « NIVEAU X » et fanfare.
   Le joueur concerné voit en plus ce qu'il gagne (PV, bonus de maîtrise, amélioration de caractéristique, nouveaux sorts…).
   Ça marche aussi en changeant le niveau à la main sur la fiche.
+- **Seul le MJ** peut monter un personnage de niveau ou changer son expérience (XP) : ces champs sont verrouillés pour les joueurs.
 
 ## Musique d'ambiance
 

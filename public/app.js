@@ -105,10 +105,10 @@ socket.on('token:moved', ({ id, x, y }) => {
   }
 });
 
-socket.on('degats:effet', ({ id, n, soin }) => {
+socket.on('degats:effet', ({ id, n, soin, crit }) => {
   const e = tokenEls.get(id);
   if (!e) return;
-  const f = el('span', { class: 'dmg-float' + (soin ? ' heal' : ''), text: (soin ? '+' : '−') + n });
+  const f = el('span', { class: 'dmg-float' + (soin ? ' heal' : '') + (crit ? ' crit' : ''), text: (soin ? '+' : '−') + n });
   e.append(f);
   setTimeout(() => f.remove(), 1400);
   e.classList.remove('hit', 'healed');
@@ -302,8 +302,8 @@ function renderTokens() {
       e.style.setProperty('--tv', (0.8 + ((hh >> 4) % 40) / 100).toFixed(2));
       e.addEventListener('pointerdown', onTokenDown);
       e.addEventListener('contextmenu', (ev) => {
-        if (me.role !== 'mj') return;
         ev.preventDefault();
+        if (me.role !== 'mj') return openAttaque(null, e.dataset.id, ev.clientX, ev.clientY); // joueur : clic droit = attaquer ce pion
         openDegats([e.dataset.id], ev.clientX, ev.clientY);
       });
       // MJ : Shift + molette sur un pion pour l'agrandir ou le réduire finement
@@ -329,6 +329,7 @@ function renderTokens() {
     e.querySelector('.token-label').textContent = t.label;
     e.title = t.label + (t.cache ? ' (caché aux joueurs)' : '');
     e.classList.toggle('is-hidden', !!t.cache);
+    e.dataset.camp = t.camp || (t.ownerId ? 'equipe' : 'pnj');
     e.classList.toggle('movable', canMove(t));
     e.classList.toggle('mine', t.ownerId === me.charId);
     e.classList.toggle('turn', active.has(t.id));
@@ -841,6 +842,12 @@ function renderSheet() {
     if (inp !== document.activeElement) inp.value = c.stats[k];
     $(`[data-mod="${k}"]`).textContent = fmtMod(mod(c.stats[k]));
   }
+  // niveau et expérience : seul le MJ les change
+  for (const f of ['niveau', 'xp']) {
+    const i = $(`[data-field="${f}"]`, $('#sheet'));
+    i.disabled = me.role !== 'mj';
+    i.title = me.role === 'mj' ? '' : 'Seul le MJ peut changer le niveau et l\'expérience';
+  }
   $('#calc-init').textContent = fmtMod(mod(c.stats.dex));
   if (typeof renderClasse === 'function') renderClasse(c);
   $('#calc-maitrise').textContent = '+' + maitrise(c.niveau);
@@ -1085,7 +1092,7 @@ $('#token-form').addEventListener('submit', (ev) => {
   socket.emit('token:add', {
     label: $('#token-name').value, couleur: $('#token-color').value,
     taille: $('#token-size').value, cache: $('#token-hidden').checked,
-    pv: $('#token-pv').value, ca: $('#token-ca').value,
+    pv: $('#token-pv').value, ca: $('#token-ca').value, camp: $('#token-camp').value,
   });
   $('#token-name').value = '';
 });
@@ -1131,6 +1138,9 @@ function renderMj() {
   $('#token-list').replaceChildren(...tokens.map((t) => el('li', { class: t.cache ? 'is-hidden' : '' },
     miniToken(t, 24),
     el('span', { class: 'grow', text: t.label + (t.ownerId ? ' (joueur)' : '') }),
+    el('select', { class: 'camp-select', title: 'Clan', onchange: (ev) => socket.emit('token:update', { id: t.id, camp: ev.target.value }) },
+      ...CAMPS.map(([k, nom]) => el('option', { value: k, text: nom.split(' ')[0], title: nom, selected: (t.camp || 'pnj') === k }))),
+    el('button', { class: 'tiny-btn', title: 'Attaquer avec ce pion', onclick: (ev) => openAttaque(t.id, null, ev.clientX, ev.clientY) }, '🗡'),
     !t.ownerId && t.pvMax ? el('span', { class: 'tk-pv' + (t.pv <= 0 ? ' dead' : ''), title: 'PV · CA', text: t.pv <= 0 ? '💀' : `${t.pv}/${t.pvMax} · CA ${t.ca}` }) : null,
     el('button', { class: 'tiny-btn', title: 'Dégâts / soins', onclick: (ev) => openDegats([t.id], ev.clientX, ev.clientY) }, '💥'),
     t.attaque ? el('button', { class: 'tiny-btn', title: `Attaque : ${t.attaque} (${t.degats})`, onclick: () => monsterAttack(t) }, '🎲') : null,

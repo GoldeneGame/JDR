@@ -176,6 +176,7 @@ function animateRoll(tray, entry, { sound = true } = {}) {
       + (crit === 'crit' ? ' · Réussite critique !' : crit === 'fumble' ? ' · Échec critique…' : '');
     box.append(who, total, formula);
     tray.append(box);
+    if (crit && typeof animationCritique === "function") animationCritique(crit, sound);
   }, DICE_ANIM_MS);
 
   trayTimer = setTimeout(() => {

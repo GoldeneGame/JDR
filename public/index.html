@@ -73,7 +73,10 @@
         <span id="zoom-val">100%</span>
         <button id="zoom-in" class="small" title="Zoomer">+</button>
         <button id="zoom-fit" class="small">Ajuster</button>
+        <button id="btn-attaque" class="small" title="Attaquer un pion avec un coup animé (ou clic droit sur la cible)">⚔ Attaquer</button>
         <span class="muted hint-drag">Glisse ton pion pour te déplacer · Ctrl + molette pour zoomer</span>
+        <button id="ennemis-cacher" class="small mj-only" title="Cacher tous les ennemis aux joueurs">🙈 Ennemis</button>
+        <button id="ennemis-montrer" class="small mj-only" title="Révéler tous les ennemis aux joueurs">👁 Ennemis</button>
         <button id="map-edit" class="small mj-only map-edit-btn" title="Peindre le sol et poser du décor (battle map)">🖌 Éditer la carte</button>
       </div>
       <div class="map-body">
@@ -322,6 +325,8 @@
 
           <label class="check">Couleur de fond <input type="color" id="pion-couleur"></label>
 
+          <label class="check mj-only">Clan <select id="pion-camp" class="grow"><option value="equipe">🛡 Équipe (avec les joueurs)</option><option value="monstre">👹 Monstre (ennemi)</option><option value="pnj">🧑 PNJ (neutre)</option></select></label>
+
           <h3>Lumière et vision</h3>
           <label class="check">Lumière portée <select id="pion-lumiere" class="grow"></select></label>
           <label class="check">Vision dans le noir
@@ -419,6 +424,7 @@
             <option value="1" selected>Moyen</option><option value="2">Grand</option>
             <option value="3">Très grand</option><option value="4">Gigantesque</option>
           </select>
+          <select id="token-camp" title="Clan du pion"><option value="pnj">🧑 PNJ</option><option value="monstre">👹 Monstre</option><option value="equipe">🛡 Équipe</option></select>
           <label class="check"><input type="checkbox" id="token-hidden"> Caché</label>
           <button class="primary">Ajouter</button>
         </form>
@@ -681,6 +687,21 @@
   <div id="dmg-monster" class="dmg-monster"></div>
 </div>
 
+<div id="atk-pop" class="dmg-pop atk-pop" hidden>
+  <div class="dmg-head"><strong>⚔ Attaque</strong><button id="atk-close" class="tiny-btn" type="button" title="Fermer (Échap)">✕</button></div>
+  <form id="atk-form" class="col">
+    <label class="check">Attaquant <select id="atk-de" class="grow"></select></label>
+    <label class="check">Cible <select id="atk-cible" class="grow"></select></label>
+    <div id="atk-coups" class="atk-coups"></div>
+    <div class="row">
+      <label class="check" title="Bonus ajouté au d20 pour toucher">Toucher 1d20 + <input type="number" id="atk-bonus" min="-20" max="30" value="0" class="w70"></label>
+      <label class="check grow">Dégâts <input id="atk-degats" maxlength="40" placeholder="1d8+2" class="grow" autocomplete="off"></label>
+    </div>
+    <p class="muted tiny">20 naturel : réussite critique (dés de dégâts doublés). 1 naturel : échec critique, le coup est raté.</p>
+    <button class="danger">⚔ Attaquer !</button>
+  </form>
+</div>
+
 <!-- Projection d'une slide (tout le monde) -->
 <div id="projection" class="projection" hidden>
   <div id="projection-slide" class="slide-wrap"></div>
@@ -730,6 +751,7 @@
 <script src="slides.js"></script>
 <script src="music.js"></script>
 <script src="combat.js"></script>
+<script src="attaque.js"></script>
 <script src="classes.js"></script>
 <script src="levelup.js"></script>
 </body>
