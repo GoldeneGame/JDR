@@ -38,6 +38,15 @@ const assets = {};
     else if (!f.name.endsWith('.map')) assets[path.relative(ROOT, full).split(path.sep).join('/')] = full;
   }
 })(path.join(ROOT, 'public'));
+
+// La fenêtre de jeu (fenetre/, en Rust) : TaverneFenetre.exe, embarqué dans l'exe.
+const FEN = path.join(ROOT, 'fenetre');
+console.log('     Fenêtre de jeu (TaverneFenetre.exe)…');
+execFileSync('cargo', ['build', '--release', '--manifest-path', path.join(FEN, 'Cargo.toml')], { stdio: 'inherit' });
+assets['fenetre/TaverneFenetre.exe'] = path.join(FEN, 'target', 'release', 'TaverneFenetre.exe');
+// MinGW (ce PC) : la DLL WebView2 est à part ; avec MSVC (GitHub Actions), elle est dans l'exe.
+const dll = path.join(FEN, 'target', 'release', 'WebView2Loader.dll');
+if (fs.existsSync(dll)) assets['fenetre/WebView2Loader.dll'] = dll;
 console.log('     ' + Object.keys(assets).join(', '));
 
 const seaConfig = path.join(BUILD, 'sea-config.json');
@@ -86,6 +95,10 @@ execFileSync(path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe'),
 
 const sea = JSON.parse(fs.readFileSync(seaConfig, 'utf8'));
 sea.executable = baseExe;
+// Icône de la fenêtre de jeu : pixels RGBA 64×64
+const RGBA = path.join(BUILD, 'icone.rgba');
+fs.writeFileSync(RGBA, new Resvg(svg, { fitTo: { mode: 'width', value: 64 } }).render().pixels);
+sea.assets['fenetre/icone.rgba'] = RGBA;
 fs.writeFileSync(seaConfig, JSON.stringify(sea, null, 2));
 
 // Si l'exe est ouvert, Windows refuse de l'écraser mais accepte de le renommer :

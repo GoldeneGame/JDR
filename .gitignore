@@ -4,3 +4,4 @@ build/
 dist/
 cloudflared.exe
 config.json
+fenetre/target/

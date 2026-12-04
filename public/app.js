@@ -143,6 +143,11 @@ $('#form-mj').addEventListener('submit', (ev) => {
   ev.preventDefault();
   join({ role: 'mj', password: $('#in-pass').value });
 });
+// Fenêtre de jeu ouverte sur le PC du MJ : l'onglet MJ est choisi et le mot de passe déjà rempli.
+if (window.__motDePasseMJ) {
+  $('[data-login="mj"]').click();
+  $('#in-pass').value = window.__motDePasseMJ;
+}
 $('#btn-logout').addEventListener('click', () => {
   store.clear();
   location.reload();

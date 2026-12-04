@@ -1,7 +1,9 @@
 # ⚔ La Taverne — table de JDR en ligne
 
 Application de jeu de rôle (style Donjons & Dragons) hébergée sur le PC du MJ.
-Les joueurs n'installent rien : ils ouvrent un lien dans leur navigateur (PC, tablette ou téléphone).
+La table s'ouvre dans sa propre fenêtre de jeu. Les joueurs qui ont le launcher Winton cliquent sur « Rejoindre une partie »
+et collent le lien du MJ : la partie s'ouvre aussi dans la fenêtre du jeu. Les autres (tablette, téléphone…) ouvrent simplement
+le lien dans leur navigateur, sans rien installer.
 
 Les outils du MJ sont dans le **bandeau du haut** : 🔗 Inviter, 🎬 Séance, 👹 Monstres, ♟ Pions, 🌫 Brouillard, 💡 Éclairage, 🎵 Musique, ⚙ Partie.
 Chaque bouton ouvre un panneau par-dessus la carte (re-clic, ✕ ou Échap pour le fermer). La colonne de droite garde
@@ -9,15 +11,16 @@ le journal, les fiches, l'apparence des pions et l'initiative.
 
 ## Lancer une partie
 
-1. Double-clique sur **`LaTaverne.exe`**. Le navigateur s'ouvre tout seul, et la fenêtre noire
-   affiche les adresses, le mot de passe du MJ et le lien Internet.
+1. Double-clique sur **`LaTaverne.exe`** (ou « Héberger la partie » dans Winton). La fenêtre du jeu s'ouvre.
    (Depuis le code source : `demarrer.bat`.)
-2. Onglet **Maître du jeu**, puis saisis le mot de passe (`dragon` par défaut).
+2. L'onglet **Maître du jeu** est déjà choisi et le mot de passe rempli : clique sur **Prendre place derrière l'écran**.
+   Le lien Internet à envoyer aux joueurs est dans **🔗 Inviter**.
 3. Les joueurs ouvrent le lien qu'on leur envoie et entrent **le nom de leur personnage**.
    - Nom nouveau : une fiche et un pion sont créés.
    - Nom existant : le joueur retrouve sa fiche (majuscules et accents ignorés).
 
-Laisse la fenêtre noire ouverte pendant toute la partie. La fermer arrête le serveur.
+Laisse la fenêtre du jeu ouverte pendant toute la partie. La fermer arrête le serveur (la partie est sauvegardée).
+Pour rejoindre sans Winton : `LaTaverne.exe --rejoindre https://xxxx.trycloudflare.com`.
 Tout est sauvegardé automatiquement dans `data/` : fiches, cartes, pions, journal.
 
 ## Jouer à distance
@@ -210,8 +213,13 @@ La musique est envoyée aux joueurs par ton PC : avec une petite connexion, pré
 Créé automatiquement à côté de l'exe au premier lancement :
 
 ```json
-{ "port": 3000, "motDePasseMJ": "dragon", "tunnelCloudflare": true, "ouvrirNavigateur": true }
+{ "port": 3000, "motDePasseMJ": "dragon", "tunnelCloudflare": true, "ouvrirNavigateur": true, "fenetreDeJeu": true }
 ```
+
+Avec `"fenetreDeJeu": false`, l'ancien fonctionnement revient : la fenêtre noire affiche les adresses et le mot de passe,
+et la table s'ouvre dans le navigateur. La fenêtre de jeu (`fenetre/`, en Rust) utilise WebView2, fourni avec Windows 10 et 11 ;
+s'il manque, l'application se rabat toute seule sur le navigateur. Les réglages de l'interface (options, musique…)
+sont gardés dans `%LOCALAPPDATA%\LaTaverne`. Construire l'exe (`npm run build`) demande Rust (`cargo`).
 
 Change le mot de passe du MJ avant de partager le lien sur Internet. Relance l'application après une modification.
 

@@ -24,6 +24,62 @@ const IMG_DIR = path.join(DATA_DIR, 'images');
 const SON_DIR = path.join(DATA_DIR, 'musiques');
 const SAVE_FILE = path.join(DATA_DIR, 'partie.json');
 
+// ---------------------------------------------------------------- fenêtre de jeu
+// L'interface s'ouvre dans sa propre fenêtre (TaverneFenetre.exe, WebView2) plutôt que dans le
+// navigateur. Le programme est embarqué dans LaTaverne.exe et déposé dans %LOCALAPPDATA%\LaTaverne.
+const DOSSIER_FENETRE = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'LaTaverne');
+
+/** Chemin de TaverneFenetre.exe (extrait de l'exe si besoin), ou null s'il n'est pas disponible. */
+function fenetreDeJeu() {
+  if (process.platform !== 'win32') return null;
+  if (!sea) {
+    const dev = path.join(__dirname, 'fenetre', 'target', 'release', 'TaverneFenetre.exe');
+    return fs.existsSync(dev) ? dev : null;
+  }
+  const dir = path.join(DOSSIER_FENETRE, 'programme');
+  for (const f of ['TaverneFenetre.exe', 'WebView2Loader.dll', 'icone.rgba']) {
+    let buf;
+    try { buf = Buffer.from(sea.getRawAsset('fenetre/' + f)); } catch { if (f === 'TaverneFenetre.exe') return null; continue; }
+    const dest = path.join(dir, f);
+    try {
+      if (!fs.existsSync(dest) || !fs.readFileSync(dest).equals(buf)) {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(dest, buf);
+      }
+    } catch { /* déjà ouverte par une autre fenêtre : on garde celle qui est là */ }
+  }
+  return path.join(dir, 'TaverneFenetre.exe');
+}
+
+function argsFenetre(url, motDePasseMJ) {
+  const a = ['--url', url, '--titre', 'La Taverne', '--donnees', path.join(DOSSIER_FENETRE, 'fenetre'),
+    '--exclure', 'taverne-session'];
+  const icone = path.join(DOSSIER_FENETRE, 'programme', 'icone.rgba');
+  if (sea && fs.existsSync(icone)) a.push('--icone', icone);
+  if (motDePasseMJ) a.push('--mj', String(motDePasseMJ));
+  if (sea) a.push('--cacher-console'); // la console noire n'est plus utile une fois la fenêtre ouverte
+  return a;
+}
+
+function ouvrirNavigateur(url) {
+  spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
+// Joueur : `LaTaverne.exe --rejoindre <lien>` ouvre la partie du MJ dans la fenêtre de jeu,
+// sans lancer de serveur sur ce PC (c'est ce que fait « Rejoindre une partie » dans Winton).
+const iRejoindre = process.argv.indexOf('--rejoindre');
+if (iRejoindre >= 0) {
+  const lien = String(process.argv[iRejoindre + 1] || '').trim();
+  if (!/^https?:\/\/[^\s"]+$/i.test(lien)) {
+    console.log('\n  Ce lien de partie n\'est pas valide : il doit commencer par https:// ou http://.\n');
+    process.exit(1);
+  }
+  const exe = fenetreDeJeu();
+  const r = exe ? spawnSync(exe, argsFenetre(lien, null), { stdio: 'ignore' }) : { status: 2 };
+  if (r.status === 2 || r.error) ouvrirNavigateur(lien);
+  process.exit(0);
+}
+
 fs.mkdirSync(IMG_DIR, { recursive: true });
 
 function readJson(file, fallback) {
@@ -31,7 +87,7 @@ function readJson(file, fallback) {
 }
 
 const CONFIG_FILE = path.join(ROOT, 'config.json');
-const DEFAULT_CONFIG = { port: 3000, motDePasseMJ: 'dragon', tunnelCloudflare: true, ouvrirNavigateur: true };
+const DEFAULT_CONFIG = { port: 3000, motDePasseMJ: 'dragon', tunnelCloudflare: true, ouvrirNavigateur: true, fenetreDeJeu: true };
 if (!fs.existsSync(CONFIG_FILE)) {
   try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(DEFAULT_CONFIG, null, 2)); } catch { /* dossier en lecture seule */ }
 }
@@ -1751,7 +1807,14 @@ server.listen(config.port, '0.0.0.0', () => {
   console.log(`  Données            :  ${DATA_DIR}`);
   console.log('\n  Laisse cette fenêtre ouverte pendant la partie (la fermer arrête le serveur).\n');
   if (config.ouvrirNavigateur && process.platform === 'win32') {
-    spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const exe = config.fenetreDeJeu !== false ? fenetreDeJeu() : null;
+    if (exe) {
+      // fermer la fenêtre de jeu arrête la partie (sauvegarde, lien Internet) ;
+      // si elle n'a pas pu s'ouvrir (code 2 : WebView2 absent), on passe par le navigateur
+      const f = spawn(exe, argsFenetre(url, config.motDePasseMJ), { stdio: 'ignore' });
+      f.on('error', () => ouvrirNavigateur(url));
+      f.on('exit', (code) => { if (code === 2) ouvrirNavigateur(url); else quit(); });
+    } else ouvrirNavigateur(url);
   }
   if (config.tunnelCloudflare) startTunnel();
 });

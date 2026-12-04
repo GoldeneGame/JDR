@@ -1,0 +1,22 @@
+[package]
+name = "taverne-fenetre"
+version = "1.0.0"
+edition = "2021"
+description = "Fenêtre de jeu de La Taverne (WebView2), lancée par LaTaverne.exe"
+
+[[bin]]
+name = "TaverneFenetre"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+tao = "0.38"
+wry = "0.58"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
