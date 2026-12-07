@@ -1010,3 +1010,120 @@ body:not(.is-mj) .map-fog { z-index: 11; }
 .ennemi.vaincu span.grow { text-decoration: line-through; }
 .ennemi-etat { font-size: 12px; white-space: nowrap; }
 .token.repere::after { content: ""; position: absolute; inset: -14%; border-radius: 50%; border: 3px solid var(--gold-2); box-shadow: 0 0 16px var(--gold-2); pointer-events: none; }
+
+/* ----------------------------------------------------------- états des pions */
+.token-etats {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px;
+  display: flex; gap: 1px; font-size: 14px; line-height: 1; white-space: nowrap; z-index: 2;
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}
+.token-etats:empty { display: none; }
+.etat-ico { background: #000a; border-radius: 50%; padding: 2px; filter: drop-shadow(0 1px 2px #000); cursor: help; }
+.pc-etats { font-size: 13px; white-space: nowrap; }
+.etats-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.etat-chip { font-size: 13px; padding: 2px 7px; }
+.etat-chip.partiel { border-style: dashed; border-color: var(--gold); }
+.dmg-etats-box summary { cursor: pointer; color: var(--gold-2); font-family: var(--font-title); font-size: 14px; }
+.dmg-etats-box[open] summary { margin-bottom: 6px; }
+
+/* ----------------------------------------------------------- jets contre la mort */
+.mort-box { margin-top: 8px; border-color: #7a2020; background: linear-gradient(180deg, #2a1414, var(--panel-2)); display: flex; flex-direction: column; gap: 6px; }
+.mort-box.mort { filter: grayscale(.6); }
+.mort-lignes { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.mort-ligne { display: flex; align-items: center; gap: 6px; }
+.mort-nom { width: 58px; font-size: 14px; color: var(--muted); }
+.mort-cases { display: flex; gap: 4px; }
+.mort-case { width: 24px; height: 24px; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; }
+.mort-case:disabled { opacity: 1; cursor: default; }
+.mort-cases.ok .mort-case.coche { background: #2f6b2f; border-color: #7fd07f; color: #fff; }
+.mort-cases.ko .mort-case.coche { background: #7a1a1a; border-color: #ff7a7a; color: #fff; }
+.mort-etat { margin: 0; font-style: italic; }
+
+/* ----------------------------------------------------------- bourse */
+.bourse { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.bourse-pieces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bourse-pieces label { display: flex; align-items: center; gap: 4px; }
+.bourse-pieces input { width: 100%; min-width: 0; text-align: center; }
+.piece { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #1a120a; box-shadow: inset 0 -2px 3px #0006, 0 1px 2px #000; }
+.piece.pp { background: radial-gradient(circle at 35% 30%, #ffffff, #b9c4cf 60%, #7d8894); }
+.piece.po { background: radial-gradient(circle at 35% 30%, #fff1a8, #d4a64a 60%, #8a6420); }
+.piece.pa { background: radial-gradient(circle at 35% 30%, #f4f4f4, #a9a9a9 60%, #6d6d6d); }
+.piece.pc { background: radial-gradient(circle at 35% 30%, #f6c08a, #b06a32 60%, #6e3a14); }
+.butin-pieces { margin: 4px 0; }
+
+/* ----------------------------------------------------------- ping et règle */
+.ping-layer { position: absolute; inset: 0; pointer-events: none; z-index: 14; }
+.ping { position: absolute; width: 0; height: 0; }
+.ping-onde {
+  position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%;
+  border: 4px solid var(--ping); box-shadow: 0 0 14px var(--ping), inset 0 0 10px var(--ping);
+  animation: pingOnde 1.3s ease-out forwards; opacity: 0;
+}
+.ping-onde.o2 { animation-delay: .35s; }
+.ping-onde.o3 { animation-delay: .7s; }
+@keyframes pingOnde { 0% { transform: scale(.1); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.ping-nom {
+  position: absolute; left: 0; top: 30px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 600;
+  background: #000c; color: #fff; border: 1px solid var(--ping); padding: 1px 8px; border-radius: 10px; animation: pingNom 2.6s forwards;
+}
+@keyframes pingNom { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.mesure-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 13; overflow: visible; }
+.mesure-svg[hidden] { display: none; }
+.mesure-svg line { vector-effect: non-scaling-stroke; stroke: #8fe3ff; stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
+.mesure-svg circle { fill: #8fe3ff; stroke: #000; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mesure-label { border-color: #8fe3ff; transform: translate(12px, -130%); }
+.map-viewport.mesure-on, .map-viewport.mesure-on .token { cursor: crosshair; }
+#btn-mesure.active { border-color: #8fe3ff; background: #1d3a48; }
+
+/* ----------------------------------------------------------- notes du MJ */
+.notes-pop { width: 380px; display: flex; flex-direction: column; gap: 6px; }
+.notes-pop textarea { width: 100%; resize: vertical; font-size: 15px; }
+.notes-etape { border-top: 1px solid var(--line); padding-top: 6px; }
+.notes-etape-texte { white-space: pre-wrap; font-size: 15px; background: #120e0b; border-radius: 6px; padding: 6px 8px; max-height: 30vh; overflow-y: auto; }
+#notes-btn.a-notes { border-color: var(--gold); }
+#notes-btn.a-notes::after { content: ' •'; color: var(--gold-2); }
+
+/* ----------------------------------------------------------- documents */
+.doc-create { margin-bottom: 8px; }
+.doc-create summary { cursor: pointer; color: var(--gold-2); font-family: var(--font-title); }
+.doc-create form { margin-top: 6px; }
+.docs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.doc-item { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; }
+.doc-ouvrir { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 2px; }
+.doc-ouvrir strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-thumb { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.doc-thumb-txt { display: grid; place-items: center; font-size: 24px; background: #3a2d1d; }
+.doc-mj { display: flex; gap: 4px; align-items: center; }
+.doc-partage { max-width: 110px; font-size: 13px; padding: 2px; }
+.doc-view { position: fixed; inset: 0; z-index: 90; background: #000b; display: grid; place-items: center; padding: 20px; }
+.doc-view[hidden] { display: none; }
+.doc-card {
+  position: relative; max-width: min(760px, 95vw); max-height: 90vh; overflow-y: auto; padding: 26px 30px;
+  background: radial-gradient(ellipse at center, #f4e6c2 0%, #e2cc98 75%, #c9ad72 100%); color: #2a1d0e;
+  border-radius: 6px; box-shadow: 0 20px 60px #000, inset 0 0 40px #8a6a3466; animation: docApparait .35s ease-out;
+}
+@keyframes docApparait { from { transform: scale(.92) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.doc-card h2 { font-family: var(--font-title); margin: 0 0 12px; text-align: center; color: #4a2c10; }
+.doc-card img { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto 12px; border-radius: 4px; box-shadow: 0 3px 10px #0006; cursor: zoom-in; }
+.doc-texte { white-space: pre-wrap; font-size: 19px; line-height: 1.45; font-style: italic; }
+.doc-close { position: absolute; top: 8px; right: 8px; color: #2a1d0e; background: #0001; border-color: #6a4a2a; }
+
+/* ----------------------------------------------------------- générateurs et bestiaire perso */
+.gen-res { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gen-ligne { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.gen-tresor { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+.gen-pieces { font-weight: 600; color: var(--gold-2); }
+.gen-objets { margin: 6px 0 0; padding-left: 18px; }
+.mo-mini { width: 34px; height: 34px; flex: none; display: inline-block; }
+.mo-mini svg { width: 100%; height: 100%; }
+.mo-notes { flex-basis: 100%; font-style: italic; }
+.mo-edit { margin-top: 6px; }
+#mo-edit-box summary { cursor: pointer; color: var(--gold-2); font-family: var(--font-title); }
+.w90 { width: 90px; }
+.w50 { width: 50px; }
+
+/* barre de la carte : boutons sur une ligne, l'aide s'efface quand la place manque (MJ : plus de boutons) */
+.map-toolbar { flex-wrap: wrap; row-gap: 4px; }
+.map-toolbar button { white-space: nowrap; }
+@media (max-width: 1750px) { body.is-mj .hint-drag { display: none; } }
+@media (max-width: 1300px) { .hint-drag { display: none; } }

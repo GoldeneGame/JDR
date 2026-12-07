@@ -125,22 +125,28 @@ function monsterAttack(t) {
 let bestiaireKey = '';
 function renderBestiaire() {
   const list = (S && S.bestiaire) || [];
-  const key = list.map((m) => m.id).join();
+  const key = list.map((m) => `${m.id}:${m.nom}:${m.pvMoyen}:${m.ca}:${m.fp}:${m.emb}`).join();
   const sel = $('#monster-model');
   if (key !== bestiaireKey) {
     bestiaireKey = key;
     const prev = sel.value;
-    sel.replaceChildren(...list.map((m) => el('option', { value: m.id, text: `${m.emb} ${m.nom} — FP ${m.fp} · ${m.pvMoyen} PV · CA ${m.ca}` })));
+    const opt = (m) => el('option', { value: m.id, text: `${m.emb} ${m.nom} — FP ${m.fp} · ${m.pvMoyen} PV · CA ${m.ca}` });
+    const perso = list.filter((m) => m.perso);
+    sel.replaceChildren(
+      ...(perso.length ? [el('optgroup', { label: '⭐ Mon bestiaire' }, ...perso.map(opt))] : []),
+      el('optgroup', { label: 'Bestiaire' }, ...list.filter((m) => !m.perso).map(opt)));
     if (list.some((m) => m.id === prev)) sel.value = prev;
   }
   const m = list.find((x) => x.id === sel.value);
   const prev = $('#monster-preview');
-  if (m && prev.dataset.mo !== m.id) { prev.dataset.mo = m.id; prev.innerHTML = MO.svg(m.id, 'pied', 'apercu'); }
+  const vis = m ? m.visuel || m.id : '';
+  if (m && prev.dataset.mo !== vis) { prev.dataset.mo = vis; prev.innerHTML = MO.svg(vis, 'pied', 'apercu'); }
   prev.hidden = !m;
   $('#monster-info').replaceChildren(...(m ? [
     el('span', { text: `⚔ ${m.attaque} · ${m.degats}` }),
     el('span', { text: `❤ ${m.pvMoyen} PV (${m.pv})` }),
-    m.taille > 1 ? el('span', { text: ['', 'Moyen', 'Grand', 'Très grand', 'Gigantesque'][m.taille] }) : null,
+    m.taille !== 1 ? el('span', { text: ({ 0.5: 'Minuscule', 0.75: 'Petit', 2: 'Grand', 3: 'Très grand', 4: 'Gigantesque' })[m.taille] || `${m.taille} cases` }) : null,
+    m.notes ? el('span', { class: 'mo-notes', text: '📝 ' + m.notes }) : null,
   ].filter(Boolean) : []));
 }
 $('#monster-model').addEventListener('change', renderBestiaire);

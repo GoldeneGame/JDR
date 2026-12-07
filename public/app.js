@@ -336,7 +336,7 @@ function renderTokens() {
     seen.add(t.id);
     let e = tokenEls.get(t.id);
     if (!e) {
-      e = el('div', { class: 'token' }, tokenVisual(), el('div', { class: 'token-hp' }, el('div', { class: 'token-hp-fill' })), el('span', { class: 'token-label' }));
+      e = el('div', { class: 'token' }, tokenVisual(), el('div', { class: 'token-hp' }, el('div', { class: 'token-hp-fill' })), el('span', { class: 'token-label' }), el('div', { class: 'token-etats' }));
       e.dataset.id = t.id;
       // rythme de balancement propre à chaque pion
       let hh = 5;
@@ -386,6 +386,7 @@ function renderTokens() {
       fill.style.background = hpColor(h * 100);
     }
     e.classList.toggle('mort', h === 0);
+    if (typeof remplirEtatsPion === 'function') remplirEtatsPion(e.querySelector('.token-etats'), t);
     if (me.role === 'mj' && t.pvMax && !t.ownerId) e.title = `${t.label} — ${t.pv}/${t.pvMax} PV · CA ${t.ca}${t.cache ? ' (caché aux joueurs)' : ''}`;
   }
   for (const [id, e] of tokenEls) if (!seen.has(id)) { e.remove(); tokenEls.delete(id); }
@@ -778,6 +779,7 @@ function renderParty() {
         el('span', { class: 'dot', title: c.online ? 'Connecté' : 'Hors ligne' }),
         miniToken(tokenOfChar(c.id), 26),
         el('span', { class: 'pc-name', style: { color: c.couleur }, text: c.name }),
+        typeof iconesEtats === 'function' && tokenOfChar(c.id) ? el('span', { class: 'pc-etats', text: iconesEtats(tokenOfChar(c.id)) }) : null,
         me.role === 'mj' ? el('span', { class: 'pc-btns' },
           el('button', { class: 'tiny-btn', title: '−1 PV', onclick: () => sendPatch(c.id, { pv: c.pv - 1 }) }, '−'),
           el('button', { class: 'tiny-btn', title: '+1 PV', onclick: () => sendPatch(c.id, { pv: c.pv + 1 }) }, '+'),

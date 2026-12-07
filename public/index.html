@@ -49,6 +49,8 @@
       <button type="button" data-panel="brouillard" title="Brouillard de guerre">🌫<span> Brouillard</span></button>
       <button type="button" data-panel="eclairage" title="Éclairage dynamique de la carte">💡<span> Éclairage</span></button>
       <button type="button" data-panel="musique" title="Musique d'ambiance">🎵<span> Musique</span></button>
+      <button type="button" data-panel="butin" title="Partager pièces et XP entre les personnages">💰<span> Butin</span></button>
+      <button type="button" data-panel="generateurs" title="Noms de PNJ, trésors, rencontres aléatoires">🎲<span> Générateurs</span></button>
       <button type="button" data-panel="partie" title="Partie">⚙<span> Partie</span></button>
     </nav>
     <span id="scene-title" class="scene-title"></span>
@@ -75,7 +77,9 @@
         <button id="zoom-fit" class="small">Ajuster</button>
         <button id="btn-attaque" class="small" title="Attaquer un pion avec un coup animé (ou clic droit sur la cible)">⚔ Attaquer</button>
         <button id="btn-sort" class="small" title="Lancer un sort de zone (boule de feu, cône de froid, éclair…)">✨ Sort de zone</button>
-        <span class="muted hint-drag">Glisse ton pion pour te déplacer · Glisse la carte pour déplacer ta vue · Ctrl + molette pour zoomer</span>
+        <button id="btn-mesure" class="small" title="Règle : glisse sur la carte pour mesurer une distance (Échap pour arrêter)">📏 Mesurer</button>
+        <span class="muted hint-drag">Glisse ton pion pour te déplacer · Alt + clic : ping · Ctrl + molette pour zoomer</span>
+        <button id="notes-btn" class="small mj-only" title="Tes notes secrètes sur la carte affichée (les joueurs ne les voient jamais)">📝 Notes</button>
         <button id="ennemis-btn" class="small mj-only" title="Montrer ou cacher chaque ennemi aux joueurs, un par un">👹 Ennemis</button>
         <button id="map-edit" class="small mj-only map-edit-btn" title="Peindre le sol et poser du décor (battle map)">🖌 Éditer la carte</button>
       </div>
@@ -83,6 +87,13 @@
         <div class="ennemis-head"><strong>👹 Ennemis visibles par les joueurs</strong><button type="button" id="ennemis-close" class="tiny-btn" title="Fermer (Échap)">✕</button></div>
         <p class="muted tiny">Clique sur un ennemi pour le montrer ou le cacher. Survole-le pour le repérer sur la carte.</p>
         <ul id="ennemis-list" class="ennemis-list"></ul>
+      </div>
+      <div id="notes-pop" class="ennemis-pop notes-pop mj-only" hidden>
+        <div class="ennemis-head"><strong>📝 Notes du MJ — <span id="notes-scene"></span></strong><button type="button" id="notes-close" class="tiny-btn" title="Fermer (Échap)">✕</button></div>
+        <p class="muted tiny">Secrètes : texte à lire, PNJ présents, pièges, trésors… Gardées avec cette carte, jamais envoyées aux joueurs.</p>
+        <textarea id="notes-text" rows="10" maxlength="8000" placeholder="Ex : la troisième dalle est piégée (DD 13 Sagesse). Le prêtre ment sur l'idole…"></textarea>
+        <div id="notes-etape" class="notes-etape" hidden></div>
+        <p id="notes-none" class="muted tiny" hidden>Affiche d'abord une carte.</p>
       </div>
       <div class="map-body">
         <!-- Éditeur de battle map (MJ) -->
@@ -166,6 +177,9 @@
             <svg id="move-ruler" class="move-ruler" preserveAspectRatio="none" hidden><circle id="move-ruler-vue"></circle><line id="move-ruler-line"></line></svg>
             <div id="move-ruler-label" class="move-ruler-label" hidden></div>
             <svg id="zone-gabarit" class="zone-gabarit" preserveAspectRatio="none" hidden></svg>
+            <svg id="mesure-svg" class="mesure-svg" preserveAspectRatio="none" hidden><line id="mesure-line"></line><circle id="mesure-a" r="5"></circle><circle id="mesure-b" r="5"></circle></svg>
+            <div id="mesure-label" class="move-ruler-label mesure-label" hidden></div>
+            <div id="ping-layer" class="ping-layer"></div>
             <div id="fog-rect" class="fog-rect" hidden></div>
           </div>
         </div>
@@ -181,6 +195,7 @@
         <button data-tab="fiche">Fiche</button>
         <button data-tab="pion">Pion</button>
         <button data-tab="init">Initiative</button>
+        <button data-tab="docs" title="Lettres, cartes au trésor, portraits… montrés par le MJ">Docs</button>
       </nav>
 
       <!-- Journal / dés -->
@@ -259,7 +274,32 @@
             <div class="box"><span class="box-title">Initiative</span><button id="calc-init" class="big-btn" title="Lancer l'initiative"></button></div>
             <div class="box"><span class="box-title">Vitesse (m)</span><input data-field="vitesse" type="number" class="big"></div>
             <div class="box"><span class="box-title">Maîtrise</span><span id="calc-maitrise" class="big-val"></span></div>
-            <div class="box"><span class="box-title">Pièces d'or</span><input data-field="po" type="number" class="big"></div>
+          </div>
+
+          <div id="mort-box" class="box mort-box" hidden>
+            <span class="box-title">☠ Jets de sauvegarde contre la mort</span>
+            <div class="mort-lignes">
+              <div class="mort-ligne"><span class="mort-nom">Succès</span><span id="mort-ok" class="mort-cases ok"></span></div>
+              <div class="mort-ligne"><span class="mort-nom">Échecs</span><span id="mort-ko" class="mort-cases ko"></span></div>
+            </div>
+            <p id="mort-etat" class="mort-etat"></p>
+            <div class="row">
+              <button type="button" id="mort-jet" class="primary">🎲 Jet contre la mort</button>
+              <button type="button" id="mort-stable" class="small mj-only" title="Stabilisé par un allié (Médecine DD 10, Épargner les mourants…)">🩹 Stabiliser</button>
+            </div>
+            <p class="muted tiny">d20 : 10 ou plus = succès, 20 = reprend connaissance avec 1 PV, 1 = deux échecs. 3 succès : stabilisé. 3 échecs : mort.
+              Un coup reçu à 0 PV compte comme un échec (deux pour un critique).</p>
+          </div>
+
+          <div class="box bourse">
+            <span class="box-title">💰 Bourse</span>
+            <div class="bourse-pieces">
+              <label title="Pièces de platine (1 pp = 10 po)"><span class="piece pp">pp</span><input data-field="pp" type="number" min="0"></label>
+              <label title="Pièces d'or"><span class="piece po">po</span><input data-field="po" type="number" min="0"></label>
+              <label title="Pièces d'argent (10 pa = 1 po)"><span class="piece pa">pa</span><input data-field="pa" type="number" min="0"></label>
+              <label title="Pièces de cuivre (10 pc = 1 pa)"><span class="piece pc">pc</span><input data-field="pc" type="number" min="0"></label>
+            </div>
+            <span id="bourse-total" class="muted tiny"></span>
           </div>
 
           <div id="stats" class="stats"></div>
@@ -333,6 +373,10 @@
 
           <label class="check">Couleur de fond <input type="color" id="pion-couleur"></label>
 
+          <h3>États</h3>
+          <div id="pion-etats" class="etats-chips"></div>
+          <p class="muted tiny">Clique pour poser ou retirer un état : son icône s'affiche sur le pion, survole-la pour lire l'effet.</p>
+
           <label class="check mj-only">Clan <select id="pion-camp" class="grow"><option value="equipe">🛡 Équipe (avec les joueurs)</option><option value="monstre">👹 Monstre (ennemi)</option><option value="pnj">🧑 PNJ (neutre)</option></select></label>
 
           <h3>Lumière et vision</h3>
@@ -380,6 +424,26 @@
         </div>
       </div>
 
+      <!-- Documents (lettres, cartes au trésor, portraits…) -->
+      <div class="tab" id="tab-docs" hidden>
+        <details id="doc-create" class="mj-only doc-create">
+          <summary>➕ Nouveau document</summary>
+          <form id="doc-form" class="col">
+            <input id="doc-titre" maxlength="80" placeholder="Titre (ex : Lettre du baron, Carte du trésor)">
+            <textarea id="doc-texte" rows="5" maxlength="8000" placeholder="Texte du document (facultatif si tu joins une image)"></textarea>
+            <div class="row wrap">
+              <label class="file-btn small-file">🖼 Image…<input type="file" id="doc-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+              <span id="doc-file-nom" class="muted tiny grow"></span>
+            </div>
+            <div class="fig-label">Montrer à</div>
+            <div id="doc-pour" class="chips"></div>
+            <button class="primary">📜 Créer et montrer</button>
+          </form>
+        </details>
+        <p id="docs-empty" class="muted">Aucun document pour l'instant. Le MJ peut te montrer des lettres, des cartes, des portraits : ils restent rangés ici.</p>
+        <ul id="docs-list" class="docs-list"></ul>
+      </div>
+
     </aside>
   </main>
 </section>
@@ -416,7 +480,99 @@
         </form>
         <p class="muted tiny">Clic droit sur un pion (ou bouton 💥) pour infliger des dégâts ou soigner. 🎲 lance l'attaque d'un monstre.</p>
 
-        
+        <h3>Mon bestiaire</h3>
+        <ul id="mo-perso-list" class="list"></ul>
+        <p id="mo-perso-empty" class="muted tiny">Crée tes propres monstres : ils s'ajoutent à la liste ci-dessus.</p>
+        <details id="mo-edit-box">
+          <summary id="mo-edit-titre">➕ Créer un monstre</summary>
+          <form id="mo-edit" class="col mo-edit">
+            <div class="monster-pick">
+              <div id="mo-edit-apercu" class="monster-preview"></div>
+              <div class="col grow">
+                <label class="check">Nom <input id="moe-nom" maxlength="40" required class="grow" placeholder="ex : Gardien de la crypte"></label>
+                <label class="check">Dessin <select id="moe-visuel" class="grow"></select></label>
+              </div>
+            </div>
+            <div class="row wrap">
+              <label class="check">FP <select id="moe-fp"></select></label>
+              <label class="check" title="Nombre fixe (45) ou formule de dés (6d8+12)">PV <input id="moe-pv" maxlength="30" class="w90" placeholder="6d8+12"></label>
+              <label class="check">CA <input id="moe-ca" type="number" min="0" max="50" value="13" class="w70"></label>
+              <label class="check" title="Bonus de Dextérité : initiative et jets de sauvegarde de DEX">DEX <input id="moe-dex" type="number" min="-5" max="10" value="0" class="w70"></label>
+            </div>
+            <div class="row wrap">
+              <label class="check grow" title="Nom de l'attaque suivi du bonus pour toucher">Attaque <input id="moe-attaque" maxlength="60" class="grow" placeholder="Griffes +5"></label>
+              <label class="check">Dégâts <input id="moe-degats" maxlength="40" class="w90" placeholder="2d6+3"></label>
+            </div>
+            <div class="row wrap">
+              <label class="check">Taille <select id="moe-taille">
+                <option value="0.5">Minuscule</option><option value="0.75">Petit</option><option value="1" selected>Moyen</option>
+                <option value="2">Grand</option><option value="3">Très grand</option><option value="4">Gigantesque</option>
+              </select></label>
+              <label class="check">Cadre <select id="moe-cadre"></select></label>
+              <label class="check">Couleur <input type="color" id="moe-couleur" value="#6a3a3a"></label>
+              <label class="check" title="Emoji affiché dans la liste">Icône <input id="moe-emb" maxlength="8" class="w50" value="👾"></label>
+            </div>
+            <label class="area">Notes (capacités, résistances, tactique)<textarea id="moe-notes" rows="2" maxlength="2000"></textarea></label>
+            <div class="row">
+              <button type="button" id="moe-annuler" class="small" hidden>Annuler</button>
+              <span class="spacer"></span>
+              <button class="primary" id="moe-ok">Enregistrer le monstre</button>
+            </div>
+          </form>
+        </details>
+    </div>
+  </div>
+  <div class="mj-panel" id="mjp-butin" hidden>
+    <div class="mj-panel-head"><strong>💰 Partager le butin</strong><button type="button" class="tiny-btn" data-close-panel title="Fermer (Échap)">✕</button></div>
+    <div class="mj-panel-body">
+      <p class="muted tiny">Le total est partagé à parts égales entre les personnages cochés ; chacun le reçoit sur sa fiche. Ce qui ne se divise pas est signalé.</p>
+      <div class="fig-label">Entre</div>
+      <div id="butin-qui" class="chips"></div>
+      <div class="bourse-pieces butin-pieces">
+        <label><span class="piece pp">pp</span><input id="butin-pp" type="number" min="0" placeholder="0"></label>
+        <label><span class="piece po">po</span><input id="butin-po" type="number" min="0" placeholder="0"></label>
+        <label><span class="piece pa">pa</span><input id="butin-pa" type="number" min="0" placeholder="0"></label>
+        <label><span class="piece pc">pc</span><input id="butin-pc" type="number" min="0" placeholder="0"></label>
+      </div>
+      <label class="check">⭐ XP à partager <input id="butin-xp" type="number" min="0" class="w90" placeholder="0"></label>
+      <button type="button" id="butin-ok" class="primary">💰 Distribuer</button>
+      <h3>Bourses du groupe</h3>
+      <ul id="butin-bourses" class="list tiny"></ul>
+    </div>
+  </div>
+  <div class="mj-panel wide" id="mjp-generateurs" hidden>
+    <div class="mj-panel-head"><strong>🎲 Générateurs</strong><button type="button" class="tiny-btn" data-close-panel title="Fermer (Échap)">✕</button></div>
+    <div class="mj-panel-body">
+      <div class="seance-tabs">
+        <button type="button" class="chip active" data-gen-tab="noms">🧑 Noms de PNJ</button>
+        <button type="button" class="chip" data-gen-tab="tresor">💎 Butin</button>
+        <button type="button" class="chip" data-gen-tab="rencontre">⚔ Rencontre</button>
+      </div>
+      <section id="gen-noms" class="col">
+        <div class="row wrap">
+          <label class="check">Peuple <select id="gen-peuple"></select></label>
+          <label class="check">Genre <select id="gen-genre"><option value="">Au hasard</option><option value="f">Féminin</option><option value="m">Masculin</option></select></label>
+          <button type="button" id="gen-noms-ok" class="primary small">🎲 Générer</button>
+        </div>
+        <ul id="gen-noms-res" class="gen-res"></ul>
+      </section>
+      <section id="gen-tresor" class="col" hidden>
+        <div class="row wrap">
+          <label class="check">Niveau du groupe <input id="gen-tr-niv" type="number" min="1" max="20" value="1" class="w70"></label>
+          <label class="check">Type <select id="gen-tr-type"><option value="poche">Poches d'un ennemi</option><option value="coffre">Coffre / repaire</option><option value="tresor">Trésor de boss</option></select></label>
+          <button type="button" id="gen-tr-ok" class="primary small">🎲 Générer</button>
+        </div>
+        <div id="gen-tr-res" class="gen-res"></div>
+      </section>
+      <section id="gen-rencontre" class="col" hidden>
+        <div class="row wrap">
+          <label class="check">Lieu <select id="gen-re-lieu"></select></label>
+          <label class="check">Difficulté <select id="gen-re-diff"><option value="facile">Facile</option><option value="moyenne" selected>Moyenne</option><option value="difficile">Difficile</option><option value="mortelle">Mortelle</option></select></label>
+          <button type="button" id="gen-re-ok" class="primary small">🎲 Générer</button>
+        </div>
+        <p id="gen-re-groupe" class="muted tiny"></p>
+        <div id="gen-re-res" class="gen-res"></div>
+      </section>
     </div>
   </div>
   <div class="mj-panel" id="mjp-pions" hidden>
@@ -618,6 +774,7 @@
               </select></label>
               <label class="check" title="Se lance chez tout le monde quand cette étape arrive">Musique <select id="slide-musique"></select></label>
             </div>
+            <label class="area">📝 Notes du MJ <span class="muted tiny">(secrètes : rappelées pendant le déroulé)</span><textarea id="step-notes" rows="3" maxlength="5000" placeholder="PNJ présents, indices, pièges, ce qui se passe si…"></textarea></label>
             <div class="row">
               <button id="slide-up" class="small" title="Monter">▲</button>
               <button id="slide-down" class="small" title="Descendre">▼</button>
@@ -693,6 +850,10 @@
     </div>
   </form>
   <div id="dmg-monster" class="dmg-monster"></div>
+  <details id="dmg-etats-box" class="dmg-etats-box">
+    <summary>⚠ États <span id="dmg-etats-resume" class="muted tiny"></span></summary>
+    <div id="dmg-etats" class="etats-chips"></div>
+  </details>
 </div>
 
 <div id="atk-pop" class="dmg-pop atk-pop" hidden>
@@ -773,6 +934,16 @@
 <!-- Voile de transition entre deux étapes du déroulé (tout le monde) -->
 <div id="transition" class="transition" hidden></div>
 
+<!-- Document montré par le MJ -->
+<div id="doc-view" class="doc-view" hidden>
+  <div class="doc-card">
+    <button type="button" id="doc-view-close" class="tiny-btn doc-close" title="Fermer (Échap)">✕</button>
+    <h2 id="doc-view-titre"></h2>
+    <img id="doc-view-img" alt="" hidden>
+    <div id="doc-view-texte" class="doc-texte"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="vendor/socket.io.min.js"></script>
@@ -794,5 +965,11 @@
 <script src="decor-libre.js"></script>
 <script src="classes.js"></script>
 <script src="levelup.js"></script>
+<script src="etats.js"></script>
+<script src="tresor.js"></script>
+<script src="outils-carte.js"></script>
+<script src="documents.js"></script>
+<script src="bestiaire.js"></script>
+<script src="generateurs.js"></script>
 </body>
 </html>

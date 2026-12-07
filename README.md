@@ -5,7 +5,7 @@ La table s'ouvre dans sa propre fenêtre de jeu. Les joueurs qui ont le launcher
 et collent le lien du MJ : la partie s'ouvre aussi dans la fenêtre du jeu. Les autres (tablette, téléphone…) ouvrent simplement
 le lien dans leur navigateur, sans rien installer.
 
-Les outils du MJ sont dans le **bandeau du haut** : 🔗 Inviter, 🎬 Séance, 👹 Monstres, ♟ Pions, 🌫 Brouillard, 💡 Éclairage, 🎵 Musique, ⚙ Partie.
+Les outils du MJ sont dans le **bandeau du haut** : 🔗 Inviter, 🎬 Séance, 👹 Monstres, ♟ Pions, 🌫 Brouillard, 💡 Éclairage, 🎵 Musique, 💰 Butin, 🎲 Générateurs, ⚙ Partie.
 Chaque bouton ouvre un panneau par-dessus la carte (re-clic, ✕ ou Échap pour le fermer). La colonne de droite garde
 le journal, les fiches, l'apparence des pions et l'initiative.
 
@@ -182,6 +182,50 @@ dans la liste des pions ou dans l'onglet **Pion**.
 
 **Cacher les ennemis** : à tout moment, le bouton **👹 Ennemis** au-dessus de la carte liste les monstres ; clique sur chacun
 pour le montrer ou le cacher aux joueurs (le survoler le repère sur la carte). « 🙈 Cacher » dans la fenêtre des dégâts marche aussi.
+
+**États** (à terre, aveuglé, charmé, effrayé, agrippé, entravé, étourdi, invisible, neutralisé, paralysé, pétrifié,
+empoisonné, inconscient, épuisé, concentré) : onglet **Pion** (chacun pour son pion, le MJ pour tous) ou section **⚠ États**
+de la fenêtre des dégâts (plusieurs cibles d'un coup). L'icône s'affiche au-dessus du pion et dans le groupe ; survole-la pour lire l'effet.
+
+**Jets de sauvegarde contre la mort** : un personnage tombé à 0 PV devient *inconscient* et sa fiche affiche 3 cases de succès
+et 3 d'échecs, avec le bouton **🎲 Jet contre la mort** (10 ou plus = succès, 20 = se relève avec 1 PV, 1 = deux échecs).
+3 succès : stabilisé ; 3 échecs : mort. Un coup reçu à 0 PV compte comme un échec (deux pour un critique). Le MJ peut corriger
+les cases d'un clic ou **🩹 Stabiliser**. Dès qu'il est soigné, le personnage se relève et le compteur repart à zéro.
+
+## Bestiaire personnalisé
+
+Menu **👹 Monstres → Mon bestiaire → Créer un monstre** : nom, dessin (parmi les 26), FP, PV (nombre fixe ou formule `6d8+12`),
+CA, DEX, attaque (`Griffes +5`), dégâts, taille, cadre, couleur, icône et notes. Il rejoint la liste des monstres (groupe
+⭐ Mon bestiaire) et s'ajoute sur la carte comme les autres ; ✏ le modifie, ＋ le pose d'un clic. « ⧉ Partir du monstre sélectionné »
+sert à créer une variante (gobelin d'élite, troll des glaces…).
+
+## Butin et bourse
+
+La fiche a une **bourse** en pp, po, pa et pc, avec le total converti en pièces d'or. Menu **💰 Butin** (MJ) : coche les personnages,
+indique les pièces et l'XP, **Distribuer** : chacun reçoit sa part sur sa fiche, et ce qui ne se divise pas est signalé.
+
+## Générateurs (MJ)
+
+Menu **🎲 Générateurs** :
+- **Noms de PNJ** par peuple, avec un métier, un caractère et un détail marquant ; **♟ Pion** le pose sur la carte.
+- **Butin** selon le niveau du groupe (poches, coffre, trésor de boss) : pièces, gemmes, objets d'art, objets magiques ;
+  **💰 Partager les pièces** ouvre le panneau Butin, **📣 Annoncer** l'écrit au journal.
+- **Rencontre** selon le lieu et la difficulté, calculée sur le groupe connecté (budget d'XP de D&D 5e). Tes monstres
+  personnalisés en font partie. **＋ Poser sur la carte** les ajoute, avec les options du menu Monstres.
+
+## Ping, règle et notes
+
+- **Ping** : **Alt + clic** sur la carte fait une onde à ton nom chez tout le monde (« ici ! »).
+- **📏 Mesurer** : glisse sur la carte pour mesurer une distance en mètres et en cases (Maj = au centre des cases) ; Échap pour arrêter.
+  La règle ne s'affiche que chez toi.
+- **📝 Notes** (MJ) : notes secrètes attachées à la carte affichée (texte à lire, pièges, PNJ…). Chaque étape du déroulé
+  a aussi ses notes (🎬 Séance), rappelées dans 📝 Notes pendant la séance. Les joueurs ne les reçoivent jamais.
+
+## Documents
+
+Onglet **Docs** : le MJ crée une lettre, une carte au trésor, un portrait… (texte, image ou les deux) et choisit à qui le montrer
+(tous, un ou plusieurs joueurs, ou personne pour l'instant). Le document s'ouvre en grand chez les destinataires, puis reste
+rangé dans leur onglet Docs. « 👁 Montrer… » le partage ensuite avec d'autres joueurs.
 
 ## Classes
 
