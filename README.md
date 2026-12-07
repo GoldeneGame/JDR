@@ -62,6 +62,11 @@ du port 3000 sur ta box. Le tunnel Cloudflare reste le plus simple.
 | Pions vivants : ils se balancent en permanence, respirent, clignent des yeux, leur cape ondule ; ils marchent quand on les déplace | ✔ | ✔ |
 | Musique d'ambiance (taverne, voyage, forêt, feu de camp, donjon, mystère, combat, boss, victoire, deuil, orage) ou tes propres fichiers (MP3…), lancée par le MJ chez tout le monde | l'entend, règle son volume | lance, change, arrête |
 | Diaporamas (slides) projetés en plein écran chez tous les joueurs | les voit | crée, projette |
+| Météo animée et bruitages spatialisés | les voit, les entend | règle |
+| Caméra « Suivez-moi », entrée de boss, morts animées | les voit | lance |
+| Battle maps générées, rencontres clé en main, séances toutes prêtes | — | ✔ |
+| Création de personnage guidée, actions en un clic depuis la fiche | ✔ | ✔ |
+| Chronique de campagne écrite automatiquement | la relit | clôt les séances |
 
 Sur les boutons de dés : clic = ajouter un dé, clic droit = en retirer un. Animation et son se coupent sous le bouton Lancer.
 Raccourcis du chat : `/r 1d20+5 Attaque` (jet public), `/sr 1d20` (jet secret).
@@ -91,6 +96,16 @@ et tu peux décocher « Afficher la grille » si l'image a déjà la sienne. Le 
 
 Les joueurs voient la carte se dessiner en direct. Astuce : trace d'abord la salle en **mur** au rectangle, puis l'intérieur en **dalles**.
 On peut aussi peindre par-dessus une carte importée (image), par exemple pour ajouter du décor.
+
+## Contours des images importées (MJ)
+
+Sur une image importée (ou une battle map), **🖌 Éditer la carte → ✏️ Contours** : trace les limites de la carte. **Les joueurs ne voient jamais les contours.**
+
+- **🟩 Zone praticable** : les pions des joueurs doivent rester dedans (la pièce, le couloir, la clairière…). Trace-en plusieurs si besoin.
+- **⛔ Obstacle** : les pions ne peuvent pas y entrer (pilier, rivière, gouffre…).
+- Pour tracer : clique point par point, ou glisse pour dessiner à main levée. Pour fermer : clique le premier point, double-clique ou appuie sur Entrée. Clic droit ou Retour arrière : enlever le dernier point. Échap : abandonner.
+- Pour ajuster : clique le bord d'un contour (ou son nom dans la liste), puis glisse ses points. Clic droit sur un point : l'enlever. Double-clic sur un bord : ajouter un point. **⇄** change une zone en obstacle (et inversement), **✕** la supprime.
+- Un pion de joueur qui essaie de sortir **s'arrête au bord**, avec un message. Ses pions à toi restent libres, sauf si tu coches **Bloque aussi les pions que je déplace**.
 
 ## Portes
 
@@ -251,6 +266,44 @@ Si le navigateur bloque le son (après un rechargement de la page), un bouton **
 (MP3, OGG, M4A, WAV, FLAC). Par exemple la bande originale d'un jeu (Baldur's Gate 3…) ou d'un film que tu possèdes, ou des musiques libres de droits.
 Ils sont rangés dans `data/musiques/`, se lancent d'un clic chez tous les joueurs et tournent en boucle. ✏ renomme, l'icône se change d'un clic, 🗑 supprime.
 La musique est envoyée aux joueurs par ton PC : avec une petite connexion, préfère des MP3 de taille raisonnable.
+
+## Ambiance : météo et bruitages (MJ)
+
+Menu **🌦 Ambiance** : réglages propres à la carte affichée, vus et entendus par tous.
+
+- **Météo animée** sur la carte : pluie, orage (éclairs et tonnerre), neige, blizzard, brouillard, braises, cendres, feuilles mortes. Règle l'**intensité** et le **vent** ; le bruit de la météo s'ajoute tout seul (on peut le couper).
+- **Bruitages en couches** : feu de cheminée, foule de taverne, vent, pluie, gouttes, rivière, oiseaux, grillons, vagues, forge. Ils se mélangent à la musique.
+- **📍 Placer** un bruitage sur la carte : chaque joueur l'entend plus ou moins fort selon la distance de son pion, et à gauche ou à droite. Glisse son repère pour le déplacer, clic droit pour le retirer, **🌐** pour qu'on l'entende partout.
+
+## Mise en scène (MJ)
+
+- **🎥 Suivez-moi** (au-dessus de la carte) : la vue des joueurs suit la tienne (déplacement et zoom). Clic droit sur le bouton : leur montrer ta vue une seule fois.
+- **👑 Entrée de boss** (fenêtre **Dégâts & soins** d'un monstre) : le monstre est révélé, son nom s'affiche en grand avec un titre (« Fléau des Royaumes »…), l'écran tremble, la musique de boss démarre et la caméra des joueurs se tourne vers lui. Il garde ensuite une couronne et une aura.
+- **Morts animées** : un monstre vaincu s'effondre selon sa nature (un squelette se disloque, un spectre se dissipe, un élémentaire de feu s'éteint en braises, un golem se fend…).
+
+## Battle maps générées
+
+Menu **🎬 Séance → onglet 🗺 Cartes → 🎲 Générer une battle map** : choisis le lieu (donjon, crypte, caverne, forêt, taverne, ruines) et la taille, regarde l'aperçu, **🎲 Une autre** jusqu'à ce qu'elle te plaise, puis **Créer et afficher**. Murs, portes, sol, décor, lumières, bruitages et météo sont posés ; la cachette des monstres (★) est notée dans 📝 Notes. Tout reste modifiable avec 🖌 Éditer la carte.
+
+## Rencontres clé en main
+
+Menu **🎲 Générateurs → Rencontre → 🎯 Clé en main**, puis clique la cachette sur la carte : les monstres y sont posés **cachés**, chacun sur sa case ; une note tactique (déclencheur, tactique, moral, butin) s'ajoute aux **📝 Notes** de la carte ; le butin et l'XP sont prêts dans **💰 Butin**. Il ne reste qu'à les révéler au bon moment.
+
+## Séances toutes prêtes
+
+Menu **🎬 Séance → Déroulé → 📦 Séances toutes prêtes** : trois aventures complètes à installer d'un clic (« Une nuit au Sanglier Rieur », « La crypte oubliée », « Embuscade sur la route ») avec leurs slides, leurs notes de MJ, leurs musiques et leurs cartes générées. Une rencontre prévue sur une carte est proposée dans 📝 Notes : un clic la pose (cachée).
+
+## Création de personnage guidée
+
+Sur une fiche vierge, **🧙 Créer mon personnage** : peuple, classe, historique et alignement, caractéristiques (valeurs standard ou dés lancés devant tout le monde), puis la fiche se remplit toute seule (PV, CA, vitesse, compétences, équipement, sorts, pièces d'or). Le pion est habillé selon la classe et le peuple, avec la vision dans le noir si elle en a.
+
+## Actions en un clic
+
+Sur la fiche, **⚔ Actions** : les armes de l'inventaire (« Épée longue », « Arc court (1d6) »…) et les sorts connus (Trait de feu, Projectile magique, Flamme sacrée…) deviennent des boutons. Un clic, puis clique la cible sur la carte : jet pour toucher, dégâts et animation, sans rien recopier (Échap pour annuler). Les sorts de zone ouvrent le gabarit ; les soins lancent leurs dés.
+
+## Chronique de campagne
+
+Onglet **Chronique** : la séance s'écrit toute seule (lieux traversés, récit, combats, ennemis vaincus, coups critiques, maladresses, héros tombés, butin, niveaux, documents, boss). À la fin, le MJ clique **📖 Clore la séance** (avec un résumé s'il le veut) : elle devient un chapitre que tout le monde peut relire.
 
 ## Configuration (`config.json`)
 

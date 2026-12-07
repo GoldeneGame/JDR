@@ -29,11 +29,15 @@ const Musique = (() => {
   let volGlobal = 0.7; // choisi par le MJ
   let volLocal = 0.8; // réglage de cet appareil
   let muet = false;
+  let comp = null;
+  let ambBus = null; // bruitages d'ambiance (à côté de la musique, sans le volume de la musique du MJ)
+  let ambVerb = null;
+  const couches = new Map(); // id → piste de bruitage
 
   function audio() {
     if (ctx) return ctx;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = ctx.createDynamicsCompressor();
+    comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 4;
     master = ctx.createGain();
@@ -57,6 +61,7 @@ const Musique = (() => {
   }
   function applyVolume() {
     if (master) master.gain.setTargetAtTime(muet ? 0 : volGlobal * volLocal, ctx.currentTime, 0.15);
+    if (ambBus) ambBus.gain.setTargetAtTime(muet ? 0 : volLocal, ctx.currentTime, 0.15);
   }
 
   // ---------------------------------------------------------------- briques sonores
@@ -455,15 +460,23 @@ const Musique = (() => {
   };
 
   // ---------------------------------------------------------------- lecture
-  function tick() {
-    if (!cur || !ctx || !cur.def) return;
-    const ahead = document.hidden ? 1.6 : 0.3; // en arrière-plan, le navigateur ralentit les minuteries
-    while (cur.next < ctx.currentTime + ahead) {
-      try { cur.def.play(cur, cur.s, cur.next); } catch { /* note ignorée */ }
-      cur.s++;
-      cur.next += cur.d;
+  function avancer(tr, ahead) {
+    if (!tr.def || !tr.def.play) return;
+    if (tr.next < ctx.currentTime - 1) tr.next = ctx.currentTime + 0.05; // onglet endormi : on ne rattrape pas le retard
+    while (tr.next < ctx.currentTime + ahead) {
+      try { tr.def.play(tr, tr.s, tr.next); } catch { /* note ignorée */ }
+      tr.s++;
+      tr.next += tr.d;
     }
   }
+  function tick() {
+    if (!ctx) return;
+    const ahead = document.hidden ? 1.6 : 0.3; // en arrière-plan, le navigateur ralentit les minuteries
+    if (cur && cur.def) avancer(cur, ahead);
+    for (const c of couches.values()) avancer(c, ahead);
+  }
+  const lancerMinuterie = () => { if (!timer) timer = setInterval(tick, 50); };
+  const arreterMinuterie = () => { if ((!cur || !cur.def) && !couches.size) { clearInterval(timer); timer = null; } };
   function stopTrack(tr, fade = 1.5) {
     if (!tr) return;
     const now = ctx.currentTime;
@@ -494,8 +507,7 @@ const Musique = (() => {
     tr.out.connect(master);
     a.play().catch(() => { /* attend un clic (voir unlock) */ });
     cur = tr;
-    clearInterval(timer);
-    timer = null;
+    arreterMinuterie();
   }
   function play(id, url) {
     if (url) return playFile(id, url);
@@ -515,22 +527,180 @@ const Musique = (() => {
     tr.out.connect(send).connect(verb);
     if (def.init) def.init(tr);
     cur = tr;
-    if (!timer) timer = setInterval(tick, 50);
+    lancerMinuterie();
     tick();
   }
   function stop() {
     if (!cur) return;
     stopTrack(cur, 2);
     cur = null;
-    clearInterval(timer);
-    timer = null;
+    arreterMinuterie();
+  }
+
+  // ---------------------------------------------------------------- bruitages d'ambiance (plusieurs à la fois)
+  const AMB = {
+    feu: {
+      bpm: 120, spb: 2,
+      init(tr) {
+        bed(tr, { type: 'lowpass', f: 380, q: 0.5, v: 0.06, gust: 0.3 });
+        bed(tr, { f: 1400, q: 0.6, v: 0.012, lfo: 0.5, depth: 600 });
+      },
+      play(tr, s, t) {
+        const n = Math.random() < 0.5 ? 1 : 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) if (Math.random() < 0.7) I.craquement(tr, t + rnd(0, 0.24), rnd(0.05, 0.16));
+        if (Math.random() < 0.04) noise(tr, { t, d: 0.09, v: 0.2, type: 'bandpass', f: rnd(500, 900), q: 1.5 }); // une bûche qui claque
+      },
+    },
+    vent: {
+      bpm: 30, spb: 1,
+      init(tr) {
+        bed(tr, { f: 520, q: 0.7, v: 0.05, lfo: 0.06, depth: 380, gust: 0.09 });
+        bed(tr, { type: 'highpass', f: 2600, q: 0.4, v: 0.008, gust: 0.13 });
+      },
+      play(tr, s, t) { if (Math.random() < 0.15) noise(tr, { t, a: 1.2, d: 2.5, v: 0.03, f: rnd(700, 1300), fEnd: rnd(400, 700), q: 6 }); },
+    },
+    pluie: {
+      bpm: 240, spb: 2,
+      init(tr) {
+        bed(tr, { type: 'highpass', f: 2800, q: 0.3, v: 0.05 });
+        bed(tr, { type: 'lowpass', f: 1100, q: 0.4, v: 0.035 });
+      },
+      play(tr, s, t) { for (let i = 0; i < 3; i++) if (Math.random() < 0.6) noise(tr, { t: t + rnd(0, 0.12), d: 0.02, v: rnd(0.03, 0.08), f: rnd(2500, 6000), q: 3, pan: rnd(-0.9, 0.9) }); },
+    },
+    foule: {
+      bpm: 60, spb: 4,
+      init(tr) {
+        bed(tr, { f: 450, q: 1.2, v: 0.05, lfo: 0.7, depth: 160, gust: 0.4 });
+        bed(tr, { f: 1300, q: 1.6, v: 0.022, lfo: 1.1, depth: 400, gust: 0.6 });
+      },
+      play(tr, s, t) {
+        // bribes de voix : formants qui glissent
+        if (Math.random() < 0.35) {
+          const f = rnd(350, 900);
+          noise(tr, { t, a: 0.05, d: rnd(0.15, 0.4), v: 0.05, f, fEnd: f * rnd(0.7, 1.4), q: 8, pan: rnd(-0.8, 0.8) });
+        }
+        if (Math.random() < 0.025) for (let k = 0; k < 4; k++) noise(tr, { t: t + k * 0.13, a: 0.02, d: 0.1, v: 0.05, f: rnd(700, 1100), q: 9, pan: rnd(-0.6, 0.6) }); // un rire
+        if (Math.random() < 0.03) I.cloche(tr, t, 96 + Math.floor(Math.random() * 6), 0.018, 0.5); // chopes qui trinquent
+      },
+    },
+    gouttes: {
+      bpm: 50, spb: 2, verb: 0.9,
+      init(tr) { bed(tr, { type: 'lowpass', f: 220, q: 0.6, v: 0.02 }); },
+      play(tr, s, t) { if (Math.random() < 0.45) I.goutte(tr, t + rnd(0, 0.5), pick([79, 81, 84, 86, 88, 91]), rnd(0.03, 0.07)); },
+    },
+    riviere: {
+      bpm: 120, spb: 2,
+      init(tr) {
+        bed(tr, { f: 700, q: 0.4, v: 0.05, lfo: 0.3, depth: 250 });
+        bed(tr, { type: 'highpass', f: 2400, q: 0.3, v: 0.02, gust: 0.5 });
+      },
+      play(tr, s, t) { if (Math.random() < 0.5) tone(tr, { t: t + rnd(0, 0.2), f: rnd(500, 1300), fEnd: rnd(1400, 2600), fT: 0.04, type: 'sine', d: 0.05, v: 0.02, pan: rnd(-0.7, 0.7) }); },
+    },
+    oiseaux: {
+      bpm: 60, spb: 2,
+      init(tr) { bed(tr, { f: 900, q: 0.5, v: 0.008, lfo: 0.1, depth: 300, gust: 0.1 }); },
+      play(tr, s, t) { if (Math.random() < 0.22) I.oiseau(tr, t + rnd(0, 0.4), 0.03); },
+    },
+    grillons: {
+      bpm: 90, spb: 2,
+      init(tr) { bed(tr, { type: 'lowpass', f: 500, q: 0.4, v: 0.008 }); },
+      play(tr, s, t) {
+        for (const pan of [-0.6, 0.5]) {
+          if (Math.random() < 0.55) {
+            const f = pan < 0 ? 4300 : 4700;
+            for (let k = 0; k < 3; k++) tone(tr, { t: t + k * 0.045 + (pan > 0 ? 0.13 : 0), f, type: 'sine', a: 0.005, d: 0.025, v: 0.02, pan });
+          }
+        }
+        if (Math.random() < 0.02) tone(tr, { t, f: 180, fEnd: 120, fT: 0.15, type: 'triangle', d: 0.2, v: 0.03, lp: 600 }); // une grenouille
+      },
+    },
+    vagues: {
+      bpm: 20, spb: 1,
+      init(tr) {
+        bed(tr, { type: 'lowpass', f: 600, q: 0.4, v: 0.05, lfo: 0.09, depth: 450, gust: 0.09 });
+        bed(tr, { type: 'highpass', f: 3000, q: 0.3, v: 0.012, gust: 0.09 });
+      },
+      play(tr, s, t) { noise(tr, { t, a: 1.3, d: 2.2, v: 0.06, type: 'lowpass', f: 1600, fEnd: 300 }); },
+    },
+    forge: {
+      bpm: 50, spb: 1,
+      init(tr) { bed(tr, { type: 'lowpass', f: 300, q: 0.5, v: 0.04, gust: 0.2 }); },
+      play(tr, s, t) {
+        const coups = s % 4 === 3 ? 0 : 2;
+        for (let k = 0; k < coups; k++) {
+          const tt = t + k * 0.36;
+          for (const [m, g] of [[1, 1], [2.7, 0.5], [5.1, 0.25]]) tone(tr, { t: tt, f: 1250 * m, type: 'sine', d: 0.5 / m, v: 0.035 * g });
+          noise(tr, { t: tt, d: 0.04, v: 0.08, type: 'highpass', f: 2000 });
+        }
+        if (s % 8 === 7) noise(tr, { t, a: 0.05, d: 0.8, v: 0.05, type: 'highpass', f: 3500 }); // la lame trempée qui siffle
+      },
+    },
+  };
+  function bus() {
+    audio();
+    if (!ambBus) {
+      ambBus = ctx.createGain();
+      ambBus.gain.value = muet ? 0 : volLocal;
+      ambBus.connect(comp);
+      ambVerb = ctx.createConvolver();
+      ambVerb.buffer = verb.buffer;
+      ambVerb.connect(ambBus);
+    }
+    return ambBus;
+  }
+  /** Lance (ou règle) un bruitage : gain de 0 à 1, pan de -1 à 1. */
+  function couche(id, type, gain = 1, pan = 0) {
+    const def = AMB[type];
+    if (!def) return;
+    let tr = couches.get(id);
+    if (tr && tr.type !== type) { stopCouche(id); tr = null; }
+    if (!tr) {
+      bus();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      tr = { id, type, def, nodes: [], s: 0, d: 60 / def.bpm / def.spb, next: ctx.currentTime + 0.1 };
+      tr.vol = ctx.createGain();
+      tr.vol.gain.value = 0;
+      tr.out = ctx.createGain();
+      tr.out.gain.value = 1;
+      tr.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      tr.out.connect(tr.vol);
+      if (tr.pan) tr.vol.connect(tr.pan).connect(ambBus); else tr.vol.connect(ambBus);
+      const send = ctx.createGain();
+      send.gain.value = def.verb || 0.25;
+      tr.vol.connect(send).connect(ambVerb);
+      if (def.init) def.init(tr);
+      couches.set(id, tr);
+      lancerMinuterie();
+    }
+    tr.vol.gain.setTargetAtTime(Math.max(0, gain), ctx.currentTime, 0.6);
+    if (tr.pan) tr.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime, 0.3);
+  }
+  function stopCouche(id) {
+    const tr = couches.get(id);
+    if (!tr) return;
+    couches.delete(id);
+    stopTrack({ ...tr, out: tr.vol }, 1.5);
+    arreterMinuterie();
+  }
+  /** Bruit ponctuel (tonnerre d'un éclair, grondement de boss…), joué avec les bruitages. */
+  function sfx(nom, v = 0.5) {
+    if (!I[nom]) return;
+    bus();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    const tr = { out: ambBus };
+    I[nom](tr, ctx.currentTime + 0.02, v);
   }
 
   return {
     play,
     stop,
     current: () => (cur ? cur.id : null),
-    blocked: () => !!(ctx && cur && (ctx.state !== 'running' || (cur.file && cur.file.paused))),
+    couche,
+    stopCouche,
+    couches: () => [...couches.keys()],
+    sfx,
+    sonsAmbiance: () => Object.keys(AMB),
+    blocked: () => !!(ctx && (cur || couches.size) && (ctx.state !== 'running' || (cur && cur.file && cur.file.paused))),
     unlock: () => {
       if (cur && cur.file && cur.file.paused) cur.file.play().catch(() => {});
       return ctx && ctx.state !== 'running' ? ctx.resume() : Promise.resolve();

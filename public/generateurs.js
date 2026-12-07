@@ -233,7 +233,11 @@ $('#gen-re-ok').addEventListener('click', () => {
       el('p', { class: 'muted tiny', text: `Difficulté ${diff} · XP ajusté ${fmtNb(Math.round(r.ajuste))} pour un budget de ${fmtNb(r.budget)} · XP à gagner : ${fmtNb(r.brut)}` })),
     el('div', { class: 'row wrap' },
       el('button', {
-        type: 'button', class: 'small primary', title: 'Pose ces monstres (options du menu 👹 Monstres : initiative, cachés, PV aux dés)',
+        type: 'button', class: 'small primary', title: 'Clique ensuite leur cachette sur la carte : monstres posés cachés autour, note tactique (déclencheur, tactique, moral, butin) dans 📝 Notes, butin prêt dans 💰 Butin',
+        onclick: () => poserRencontre(r, diff),
+      }, '🎯 Clé en main'),
+      el('button', {
+        type: 'button', class: 'small', title: 'Pose ces monstres (options du menu 👹 Monstres : initiative, cachés, PV aux dés)',
         onclick: () => {
           for (const { m, n } of r.groupe) {
             socket.emit('monstre:ajouter', { modele: m.id, nombre: n, initiative: $('#monster-init').checked, pvAuxDes: $('#monster-roll').checked, cache: $('#monster-hidden').checked },

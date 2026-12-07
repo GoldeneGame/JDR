@@ -48,6 +48,7 @@
       <button type="button" data-panel="pions" title="Pions, PNJ et monstres sur la carte">♟<span> Pions</span></button>
       <button type="button" data-panel="brouillard" title="Brouillard de guerre">🌫<span> Brouillard</span></button>
       <button type="button" data-panel="eclairage" title="Éclairage dynamique de la carte">💡<span> Éclairage</span></button>
+      <button type="button" data-panel="ambiance" title="Météo animée et bruitages d'ambiance de la carte">🌦<span> Ambiance</span></button>
       <button type="button" data-panel="musique" title="Musique d'ambiance">🎵<span> Musique</span></button>
       <button type="button" data-panel="butin" title="Partager pièces et XP entre les personnages">💰<span> Butin</span></button>
       <button type="button" data-panel="generateurs" title="Noms de PNJ, trésors, rencontres aléatoires">🎲<span> Générateurs</span></button>
@@ -79,6 +80,7 @@
         <button id="btn-sort" class="small" title="Lancer un sort de zone (boule de feu, cône de froid, éclair…)">✨ Sort de zone</button>
         <button id="btn-mesure" class="small" title="Règle : glisse sur la carte pour mesurer une distance (Échap pour arrêter)">📏 Mesurer</button>
         <span class="muted hint-drag">Glisse ton pion pour te déplacer · Alt + clic : ping · Ctrl + molette pour zoomer</span>
+        <button id="camera-btn" class="small mj-only" title="Suivez-moi : la vue de tous les joueurs suit la tienne (centre et zoom). Clic droit : leur montrer ta vue une seule fois.">🎥 Suivez-moi</button>
         <button id="notes-btn" class="small mj-only" title="Tes notes secrètes sur la carte affichée (les joueurs ne les voient jamais)">📝 Notes</button>
         <button id="ennemis-btn" class="small mj-only" title="Montrer ou cacher chaque ennemi aux joueurs, un par un">👹 Ennemis</button>
         <button id="map-edit" class="small mj-only map-edit-btn" title="Peindre le sol et poser du décor (battle map)">🖌 Éditer la carte</button>
@@ -125,6 +127,18 @@
             <div id="me-image" class="col">
               <label class="check">Grille : <button type="button" class="small" id="me-cases-moins">−</button> <input type="number" id="me-cases" min="2" max="300" class="w70"> <button type="button" class="small" id="me-cases-plus">+</button> cases en largeur</label>
               <p class="muted tiny">Ajuste jusqu'à ce que la grille tombe sur celle de l'image (décoche « Afficher la grille » dans l'onglet MJ si l'image a déjà la sienne).</p>
+            </div>
+            <div id="me-contours" class="col me-contours">
+              <span class="fig-label">✏️ Contours <span class="muted tiny">— invisibles pour les joueurs</span></span>
+              <p class="muted tiny">Trace les limites de la carte : les pions des joueurs s'arrêtent au bord et ne peuvent pas en sortir.</p>
+              <div class="row wrap">
+                <button type="button" id="ct-zone" class="small" title="Les pions doivent rester à l'intérieur (pièce, couloir, clairière…)">🟩 Zone praticable</button>
+                <button type="button" id="ct-obstacle" class="small" title="Les pions ne peuvent pas y entrer (pilier, rivière, gouffre…)">⛔ Obstacle</button>
+              </div>
+              <p id="ct-aide" class="ct-aide tiny" hidden>Clique pour poser les points (ou glisse pour dessiner à main levée). Pour fermer : clique le premier point, double-clic ou Entrée. Clic droit ou Retour arrière : enlever le dernier point. Échap : abandonner.</p>
+              <ul id="ct-list" class="ct-list"></ul>
+              <p class="muted tiny" id="ct-astuce" hidden>Clique un contour pour le sélectionner : glisse ses points pour l'ajuster, clic droit sur un point pour l'enlever, double-clic sur un bord pour en ajouter un.</p>
+              <label class="check tiny"><input type="checkbox" id="ct-tous"> Bloque aussi les pions que je déplace (monstres…)</label>
             </div>
             <div id="me-battle" class="col">
               <label class="check">Fond <select id="me-fond"></select></label>
@@ -174,6 +188,8 @@
             <div id="shade-rect" class="fog-rect cacher" hidden></div>
             <div id="light-markers" class="light-markers mj-only" hidden></div>
             <canvas id="map-fog" class="map-fog" hidden></canvas>
+            <svg id="contours-svg" class="contours-svg mj-only" viewBox="0 0 100 100" preserveAspectRatio="none" hidden></svg>
+            <div id="contours-pts" class="contours-pts mj-only" hidden></div>
             <svg id="move-ruler" class="move-ruler" preserveAspectRatio="none" hidden><circle id="move-ruler-vue"></circle><line id="move-ruler-line"></line></svg>
             <div id="move-ruler-label" class="move-ruler-label" hidden></div>
             <svg id="zone-gabarit" class="zone-gabarit" preserveAspectRatio="none" hidden></svg>
@@ -196,6 +212,7 @@
         <button data-tab="pion">Pion</button>
         <button data-tab="init">Initiative</button>
         <button data-tab="docs" title="Lettres, cartes au trésor, portraits… montrés par le MJ">Docs</button>
+        <button data-tab="chronique" title="Chronique de la campagne : le résumé de chaque séance">Chronique</button>
       </nav>
 
       <!-- Journal / dés -->
@@ -232,6 +249,27 @@
         <label class="check mj-only narr"><input type="checkbox" id="chat-narr"> Message de narration (encadré, pour tous)</label>
       </div>
 
+      <!-- Chronique de campagne -->
+      <div class="tab" id="tab-chronique" hidden>
+        <div class="mj-only col chro-mj">
+          <p class="muted tiny">La séance en cours est notée toute seule : lieux, récit, combats, ennemis vaincus, coups d'éclat, butin, niveaux…
+            À la fin, clos-la pour en faire un chapitre que tout le monde pourra relire.</p>
+          <div class="row">
+            <button type="button" id="chro-apercu" class="small">👁 Séance en cours (<span id="chro-nb">0</span>)</button>
+            <span class="spacer"></span>
+            <button type="button" id="chro-clore" class="primary small">📖 Clore la séance</button>
+          </div>
+          <form id="chro-form" class="col" hidden>
+            <input id="chro-titre" maxlength="100" placeholder="Titre du chapitre (ex : La crypte du Roi-Liche)">
+            <textarea id="chro-resume" rows="4" maxlength="8000" placeholder="Ton résumé, en quelques phrases (facultatif) : ce qui restera de cette soirée…"></textarea>
+            <div class="row"><button type="button" id="chro-annuler" class="small">Annuler</button><span class="spacer"></span><button class="primary small">📖 Écrire le chapitre</button></div>
+          </form>
+        </div>
+        <ol id="chro-list" class="chro-list"></ol>
+        <p id="chro-empty" class="muted">Aucun chapitre pour l'instant. À la fin de chaque séance, le MJ la clôt et son résumé apparaît ici.</p>
+        <article id="chro-vue" class="chro-vue" hidden></article>
+      </div>
+
       <!-- Fiche -->
       <div class="tab" id="tab-fiche" hidden>
         <div class="mj-only row">
@@ -240,6 +278,10 @@
         </div>
         <p id="sheet-empty" class="muted">Aucun personnage pour l'instant. Les joueurs créent leur personnage en se connectant.</p>
         <div id="sheet" class="sheet">
+          <div id="assistant-appel" class="assistant-appel" hidden>
+            <span class="grow">✨ Nouveau personnage ? Laisse-toi guider : peuple, classe, historique et caractéristiques, pas à pas.</span>
+            <button type="button" id="assistant-go" class="primary small">🧙 Créer mon personnage</button>
+          </div>
           <div class="sheet-id">
             <input data-field="name" class="sheet-name" maxlength="40" title="Nom (sert à te reconnecter)">
             <input data-field="couleur" type="color" title="Couleur du pion">
@@ -274,6 +316,13 @@
             <div class="box"><span class="box-title">Initiative</span><button id="calc-init" class="big-btn" title="Lancer l'initiative"></button></div>
             <div class="box"><span class="box-title">Vitesse (m)</span><input data-field="vitesse" type="number" class="big"></div>
             <div class="box"><span class="box-title">Maîtrise</span><span id="calc-maitrise" class="big-val"></span></div>
+          </div>
+
+          <div id="actions-box" class="box actions-box">
+            <span class="box-title">⚔ Actions <span class="muted tiny">— un clic, puis clique ta cible sur la carte</span></span>
+            <div id="actions-list" class="actions-list"></div>
+            <p id="actions-empty" class="muted tiny">Écris tes armes dans l'inventaire et tes sorts dans « Sorts & capacités » (ex : « Épée longue », « Arc court (1d6) », « Trait de feu ») : ils deviennent des boutons.</p>
+            <div class="row"><span class="spacer"></span><button type="button" id="assistant-ouvrir" class="tiny-btn" title="Assistant de création de personnage">🧙 Assistant</button></div>
           </div>
 
           <div id="mort-box" class="box mort-box" hidden>
@@ -688,6 +737,26 @@
         </div>
     </div>
   </div>
+  <div class="mj-panel" id="mjp-ambiance" hidden>
+    <div class="mj-panel-head"><strong>🌦 Ambiance de la carte</strong><button type="button" class="tiny-btn" data-close-panel title="Fermer (Échap)">✕</button></div>
+    <div class="mj-panel-body">
+      <p id="amb-none" class="muted tiny">Affiche d'abord une carte : la météo et les bruitages se règlent carte par carte.</p>
+      <div id="amb-body" class="col">
+        <h3>Météo</h3>
+        <div id="meteo-choix" class="meteo-choix"></div>
+        <label class="check">Intensité <input type="range" id="meteo-intensite" min="10" max="100" class="grow"></label>
+        <label class="check">Vent <input type="range" id="meteo-vent" min="-100" max="100" class="grow" title="À gauche : vent d'est · au milieu : pas de vent · à droite : vent d'ouest"></label>
+        <label class="check"><input type="checkbox" id="meteo-son"> Avec le bruit de la météo (pluie, vent, tonnerre…)</label>
+        <p class="muted tiny">Se combine avec l'éclairage : une nuit d'orage avec quelques torches fait son effet.</p>
+        <h3>Bruitages</h3>
+        <p class="muted tiny">Clique pour ajouter un bruitage (il se mélange à la musique). 📍 le place sur la carte : on l'entend de plus en plus fort en s'en approchant.</p>
+        <div id="sons-choix" class="sons-choix"></div>
+        <ul id="sons-list" class="list sons-list"></ul>
+        <p id="sons-empty" class="muted tiny">Aucun bruitage sur cette carte.</p>
+        <button type="button" id="sons-clear" class="small danger">Retirer tous les bruitages</button>
+      </div>
+    </div>
+  </div>
   <div class="mj-panel" id="mjp-musique" hidden>
     <div class="mj-panel-head"><strong>🎵 Musique d'ambiance</strong><button type="button" class="tiny-btn" data-close-panel title="Fermer (Échap)">✕</button></div>
     <div class="mj-panel-body">
@@ -727,6 +796,11 @@
           <button id="deck-new" class="small" title="Nouveau déroulé">＋ Nouveau</button>
           <button id="deck-delete" class="danger small" title="Supprimer ce déroulé">✕</button>
         </div>
+        <details id="modeles-box" class="modeles-box">
+          <summary>📦 Séances toutes prêtes</summary>
+          <p class="muted tiny">Un déroulé complet, prêt à jouer : slides à lire, cartes avec décor, lumières, météo et bruitages, rencontres prévues et notes du MJ. Tu peux tout modifier ensuite.</p>
+          <div id="modeles-list" class="modeles-list"></div>
+        </details>
         <p id="deck-empty" class="muted">Crée un déroulé pour enchaîner ta séance : slides d'ambiance, puis la battle map du combat, puis une autre slide… Tu passes de l'une à l'autre avec ◀ ▶, avec une transition.</p>
 
         <div id="deck-editor" class="col">
@@ -796,6 +870,22 @@
             <button class="primary">Ajouter</button>
           </div>
         </form>
+        <details id="gencarte-box" class="gencarte-box">
+          <summary>🎲 Générer une battle map</summary>
+          <div class="row wrap">
+            <label class="check">Lieu <select id="gc-type"></select></label>
+            <label class="check"><input type="number" id="gc-cols" min="10" max="60" value="24" class="w70"> × <input type="number" id="gc-rows" min="10" max="60" value="18" class="w70"> cases</label>
+            <label class="check" id="gc-salles-l">Salles <input type="number" id="gc-salles" min="2" max="14" value="5" class="w70"></label>
+          </div>
+          <canvas id="gc-apercu" class="gc-apercu" width="480" height="360"></canvas>
+          <p id="gc-info" class="muted tiny"></p>
+          <div class="row wrap">
+            <button type="button" id="gc-autre" class="small">🎲 Une autre</button>
+            <label class="check grow"><input id="gc-titre" maxlength="60" class="grow" placeholder="Titre"></label>
+            <button type="button" id="gc-creer" class="primary small">Créer et afficher</button>
+          </div>
+          <p class="muted tiny">Murs, portes, décor, lumières et coin des monstres : tout se retouche ensuite avec 🖌 Éditer la carte.</p>
+        </details>
         <ul id="scene-list" class="list"></ul>
         <div class="row">
           <button id="mj-battlemap" class="small">🗺 Créer une battle map</button>
@@ -944,6 +1034,23 @@
   </div>
 </div>
 
+<!-- Assistant de création de personnage -->
+<div id="assistant" class="assistant" hidden>
+  <div class="assistant-card">
+    <div class="assistant-head">
+      <strong>🧙 Création de personnage</strong>
+      <ol id="assistant-etapes" class="assistant-etapes"></ol>
+      <button type="button" id="assistant-close" class="tiny-btn" title="Fermer (Échap)">✕</button>
+    </div>
+    <div id="assistant-corps" class="assistant-corps"></div>
+    <div class="assistant-pied">
+      <button type="button" id="assistant-prec" class="small">◀ Retour</button>
+      <span id="assistant-aide" class="muted tiny grow"></span>
+      <button type="button" id="assistant-suiv" class="primary">Suivant ▶</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="vendor/socket.io.min.js"></script>
@@ -971,5 +1078,15 @@
 <script src="documents.js"></script>
 <script src="bestiaire.js"></script>
 <script src="generateurs.js"></script>
+<script src="meteo.js"></script>
+<script src="sons.js"></script>
+<script src="mise-en-scene.js"></script>
+<script src="cartes-gen.js"></script>
+<script src="rencontres.js"></script>
+<script src="modeles.js"></script>
+<script src="assistant.js"></script>
+<script src="actions.js"></script>
+<script src="chronique.js"></script>
+<script src="contours.js"></script>
 </body>
 </html>

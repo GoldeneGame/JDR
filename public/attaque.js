@@ -180,12 +180,14 @@ socket.on('state', () => {
 
 // Joueur : pion refusé dans le brouillard, il revient à sa dernière place
 let bloqueToast = 0;
-socket.on('token:bloque', ({ id, x, y }) => {
+socket.on('token:bloque', ({ id, x, y, raison }) => {
   if (!S || !S.tokens[id]) return;
   S.tokens[id].x = x; S.tokens[id].y = y;
   if (dragging === id) return;
   const e = tokenEls.get(id);
   if (e) { e.style.left = x + '%'; e.style.top = y + '%'; }
+  if (Date.now() - bloqueToast > 2500 && raison === 'contour') { bloqueToast = Date.now(); toast('🚧 Ton pion ne peut pas aller plus loin par là.'); return; }
+  if (raison === 'contour') return;
   if (Date.now() - bloqueToast > 2500) { bloqueToast = Date.now(); toast('🌫 Impossible d\'aller dans le brouillard : seul le MJ peut y placer des pions.'); }
 });
 

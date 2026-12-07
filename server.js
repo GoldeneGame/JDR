@@ -312,8 +312,8 @@ function bilanMort(c) {
   if (!m) return '';
   m.ok = Math.min(3, Math.max(0, m.ok));
   m.ko = Math.min(3, Math.max(0, m.ko));
-  if (m.ko >= 3 && !m.mort) { m.mort = true; m.stable = false; return `☠ ${c.name} succombe à ses blessures…`; }
-  if (m.ok >= 3 && !m.stable && !m.mort) { m.stable = true; return `🩹 ${c.name} est stabilisé : inconscient, mais hors de danger.`; }
+  if (m.ko >= 3 && !m.mort) { m.mort = true; m.stable = false; noter('mort', { nom: c.name }); return `☠ ${c.name} succombe à ses blessures…`; }
+  if (m.ok >= 3 && !m.stable && !m.mort) { m.stable = true; noter('stable', { nom: c.name }); return `🩹 ${c.name} est stabilisé : inconscient, mais hors de danger.`; }
   return '';
 }
 
@@ -336,6 +336,27 @@ function createToken({ label, couleur, taille = 1, ownerId = null, cache = false
   }
   state.tokens[t.id] = t;
   return t;
+}
+
+/** Pose n exemplaires d'un monstre du bestiaire (positions précises en option) ; renvoie leurs noms. */
+function poserMonstres(m, n, { cache, initiative, pvAuxDes, positions } = {}) {
+  const noms = [];
+  for (let i = 0; i < n; i++) {
+    const pv = pvAuxDes && /d/i.test(m.pv) ? Math.max(1, rollFormula(m.pv).total) : m.pvMoyen;
+    const t = createToken({
+      label: nextLabel(m.nom), couleur: m.couleur, taille: m.taille || 1, cache,
+      skin: { contenu: 'monstre', monstre: m.visuel || m.id, embleme: m.emb, forme: 'socle', cadre: m.cadre || 'sang' },
+      stats: { pv, ca: m.ca, attaque: m.attaque, degats: m.degats, modele: m.id },
+    });
+    if (positions && positions[i]) { t.x = positions[i].x; t.y = positions[i].y; }
+    noms.push(t.label);
+    if (initiative) {
+      const roll = rollFormula('1d20' + fmtMod(m.dex || 0));
+      state.initiative.entries.push({ id: uid(), name: t.label, couleur: t.couleur, tokenId: t.id, valeur: roll.total, cache: !!cache });
+    }
+  }
+  if (initiative) sortInitiative();
+  return noms;
 }
 
 // ---------------------------------------------------------------- bestiaire (monstres prêts à poser)
@@ -410,8 +431,12 @@ function applyPatch(c, patch) {
   for (const e of state.initiative.entries) if (e.charId === c.id) { e.name = c.name; e.couleur = c.couleur; }
 }
 
+let combatNote = state.initiative.entries.length > 0;
 function sortInitiative() {
   state.initiative.entries.sort((a, b) => b.valeur - a.valeur);
+  // premier combattant inscrit : un combat commence
+  if (!combatNote && state.initiative.entries.length) { combatNote = true; noter('combat', {}); }
+  if (!state.initiative.entries.length) combatNote = false;
 }
 
 // ---------------------------------------------------------------- diaporamas (slides projetées aux joueurs)
@@ -463,8 +488,9 @@ function appliquerEtape() {
     if (sc && state.scene.actif !== sc.id) {
       state.scene.actif = sc.id;
       system(`Nouvelle scène : ${sc.titre}`);
+      noter('lieu', { titre: sc.titre });
     }
-  }
+  } else if (etape.titre) noter('recit', { titre: etape.titre, texte: str(etape.texte, 400) });
 }
 
 /** Slide projetée en ce moment (ce que voient les joueurs), ou null. */
@@ -585,6 +611,11 @@ function viewFor(so) {
       objets: (active && active.objets) || [],
       portes: (active && active.portes) || {},
       eclairage: active ? eclairageDe(active) : defaultEclairage(),
+      meteo: meteoDe(active),
+      sons: (active && active.sons) || [],
+      prevu: isMj && active ? active.prevu || null : undefined,
+      contours: isMj && active ? active.contours || [] : undefined,
+      contoursTous: isMj && active ? !!active.contoursTous : undefined,
       ombres: active && active.ombres && /[1-4]/.test(active.ombres.niv) ? { cols: active.ombres.cols, rows: active.ombres.rows,
         fx: active.ombres.fx, fy: active.ombres.fy, rle: rleNiv(active.ombres.niv) } : null,
       brouillard: active && active.brouillard ? { actif: active.brouillard.actif, cols: active.brouillard.cols, rows: active.brouillard.rows,
@@ -606,6 +637,10 @@ function viewFor(so) {
       visuel: visuel || id, perso: !!perso, notes: notes || '' })) : null,
     documents: state.documents.filter((d) => docVisible(d, so)),
     slides: isMj ? { decks: state.slides.decks } : null,
+    chronique: {
+      seances: state.chronique.seances.map(({ id, numero, titre, debut, fin, evts }) => ({ id, numero, titre, debut, fin, nb: evts.length })),
+      enCours: isMj ? state.chronique.courante.evts.length : null,
+    },
   };
 }
 
@@ -648,6 +683,7 @@ function applyHit(t, n, soin, fx = {}) {
       c.pv = Math.max(0, c.pv - (n - absorbe));
       text = `💥 ${c.name} subit ${n} dégâts${absorbe ? ` (dont ${absorbe} absorbés)` : ''} : ${c.pv}/${c.pvMax} PV.`
         + (c.pv === 0 && avant > 0 ? ` 🩸 ${c.name} est à terre !` : '');
+      if (c.pv === 0 && avant > 0) noter('terre', { nom: c.name });
       majInconscience(c);
       // déjà à terre : chaque coup compte comme un échec au jet contre la mort (deux pour un critique)
       if (avant <= 0 && n - absorbe > 0 && c.mort && !c.mort.mort) {
@@ -667,7 +703,12 @@ function applyHit(t, n, soin, fx = {}) {
       const avant = t.pv;
       t.pv = Math.max(0, t.pv - n);
       text = `💥 ${t.label} subit ${n} dégâts.`;
-      if (t.pv === 0 && avant > 0) { t.mort = true; text += ` 💀 ${t.label} est hors de combat !`; }
+      if (t.pv === 0 && avant > 0) {
+        t.mort = true;
+        fx = { ...fx, tue: true };
+        text += ` 💀 ${t.label} est hors de combat !`;
+        if (visibleJoueurs(t)) noter('vaincu', { nom: nomSansNumero(t.label) });
+      }
     }
   } else {
     text = soin ? `💚 ${t.label} récupère ${n} PV.` : `💥 ${t.label} subit ${n} dégâts.`;
@@ -773,10 +814,12 @@ function resoudreAttaque(a, c, coup, bonus, formule, from) {
     const cur = state.tokens[c.id];
     const vis = public_ ? null : [];
     if (issue === 'rate') addLog({ type: 'combat', text: `🛡 ${a.label} manque ${c.label} (${jet.total}).`, visibleTo: vis });
-    else if (issue === 'echec') addLog({ type: 'combat', text: `💢 Échec critique ! ${a.label} rate lamentablement son coup.`, visibleTo: vis });
+    else if (issue === 'echec') { if (public_) noter('gaffe', { texte: `${a.label} rate lamentablement son coup contre ${c.label}` }); }
+    if (issue === 'echec') addLog({ type: 'combat', text: `💢 Échec critique ! ${a.label} rate lamentablement son coup.`, visibleTo: vis });
     if (!cur || issue === 'rate' || issue === 'echec') return;
     let d;
     try { d = jetDegats(formule, issue === 'critique'); } catch { return; }
+    if (issue === 'critique' && public_) noter('exploit', { texte: `${a.label} porte un coup critique à ${c.label}` });
     if (issue === 'critique') addLog({ type: 'combat', text: `⭐ Réussite critique ! ${a.label} frappe ${c.label} de toute sa force (dés de dégâts doublés).`, visibleTo: vis });
     if (d.roll) addLog({ type: 'roll', from, label: `Dégâts${issue === 'critique' ? ' (critique)' : ''} sur ${cur.label}`, roll: d.roll, secret: !!vis, visibleTo: vis });
     if (d.total > 0) applyHit(cur, d.total, false, { crit: issue === 'critique' });
@@ -799,6 +842,83 @@ const DECOS = ['🌲', '🌳', '🌴', '🌵', '🌿', '🌾', '🌸', '🍂', '
 // objets médiévaux dessinés (public/objets.js)
 DECOS.push('coffre', 'coffre-ouvert', 'table', 'table-ronde', 'banc', 'tabouret', 'chaise-bois', 'bibliotheque', 'armoire', 'lit-medieval', 'paillasse', 'trone', 'cheminee', 'tapis-oriental', 'tonneau-bois', 'tonneaux', 'caisses', 'sacs', 'botte-foin', 'chaudron', 'tas-bois', 'etal', 'chopes', 'enclume', 'forge', 'brasero', 'torchere', 'puits', 'abreuvoir', 'charrette', 'etabli', 'ratelier', 'mannequin', 'pilori', 'cage', 'grille', 'autel', 'sarcophage', 'colonne-brisee', 'menhir', 'cercle-rituel', 'candelabre', 'trappe', 'escalier', 'levier', 'ossuaire');
 const activeScene = () => state.scenes.find((s) => s.id === state.scene.actif);
+
+// ---------------------------------------------------------------- météo et bruitages d'ambiance (par carte)
+const METEOS = ['aucune', 'pluie', 'orage', 'neige', 'blizzard', 'brouillard', 'braises', 'cendres', 'feuilles'];
+const SONS_AMBIANCE = ['feu', 'vent', 'pluie', 'foule', 'gouttes', 'riviere', 'oiseaux', 'grillons', 'vagues', 'forge'];
+function meteoDe(sc) {
+  const m = Object.assign({ type: 'aucune', intensite: 0.6, vent: 0.3, son: true }, (sc && sc.meteo) || {});
+  return { type: METEOS.includes(m.type) ? m.type : 'aucune', intensite: Math.min(1, Math.max(0.1, Number(m.intensite) || 0.6)),
+    vent: Math.min(1, Math.max(-1, Number(m.vent) || 0)), son: m.son !== false };
+}
+/** Un bruitage : global (x null) ou placé sur la carte, entendu de plus en plus fort en s'approchant. */
+function sonPropre(p = {}, base = {}) {
+  const s = { ...base };
+  if (!base.id) s.id = uid();
+  if (SONS_AMBIANCE.includes(p.type)) s.type = p.type;
+  if (!SONS_AMBIANCE.includes(s.type)) s.type = 'feu';
+  if ('volume' in p) s.volume = Math.min(1, Math.max(0, Number(p.volume) || 0));
+  if (s.volume == null) s.volume = 0.7;
+  if ('x' in p) { s.x = p.x === null ? null : pct(p.x); s.y = p.x === null ? null : pct(p.y); }
+  if (s.x === undefined) { s.x = null; s.y = null; }
+  if ('rayon' in p) s.rayon = num(p.rayon, 2, 60, 8);
+  if (!s.rayon) s.rayon = 8;
+  return s;
+}
+
+// ---------------------------------------------------------------- rencontre prévue sur une carte (modèles de séance, générateur)
+function prevuPropre(p) {
+  if (!p || typeof p !== 'object') return null;
+  const groupes = (Array.isArray(p.groupes) ? p.groupes : []).slice(0, 8)
+    .map((g) => ({ modele: str(g && g.modele, 30), nombre: num(g && g.nombre, 1, 20, 1) })).filter((g) => trouverMonstre(g.modele));
+  if (!groupes.length) return null;
+  return { groupes, x: pct(p.x), y: pct(p.y), note: str(p.note, 600), pose: false };
+}
+
+/** Cases libres autour d'un point (en %), pour poser un groupe : ni mur, ni gouffre, ni pion déjà là. */
+const solInterdit = (k) => MURS_SOL.has(k) || k === 'eau-prof' || k === 'gouffre' || k === 'lave';
+function placesAutour(x, y, n) {
+  const sc = activeScene();
+  const g = sc && grilleDe(sc);
+  if (!g) {
+    return Array.from({ length: n }, (_, i) => (i === 0 ? { x, y }
+      : { x: pct(x + Math.cos(i * 2.4) * 2.6 * Math.sqrt(i)), y: pct(y + Math.sin(i * 2.4) * 2.6 * Math.sqrt(i)) }));
+  }
+  const C = Math.round(g.cols * g.fx);
+  const R = Math.round(g.rows * g.fy);
+  const pris = new Set(Object.values(state.tokens).map((t) => Math.floor((t.x / 100) * C) + ',' + Math.floor((t.y / 100) * R)));
+  const libre = (c, r) => c >= 0 && r >= 0 && c < C && r < R && !pris.has(c + ',' + r)
+    && !solInterdit((sc.sol && sc.sol[c + ',' + r]) || sc.fond) && !estPorte(sc, c, r);
+  const c0 = Math.min(C - 1, Math.floor((x / 100) * C));
+  const r0 = Math.min(R - 1, Math.floor((y / 100) * R));
+  const out = [];
+  const vus = new Set([c0 + ',' + r0]);
+  const file = [[c0, r0]];
+  while (file.length && out.length < n && vus.size < 4000) {
+    const [c, r] = file.shift();
+    if (libre(c, r)) { out.push({ x: ((c + 0.5) / C) * 100, y: ((r + 0.5) / R) * 100 }); pris.add(c + ',' + r); }
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const k = (c + dc) + ',' + (r + dr);
+      if (!vus.has(k) && c + dc >= 0 && r + dr >= 0 && c + dc < C && r + dr < R) { vus.add(k); file.push([c + dc, r + dr]); }
+    }
+  }
+  // plus de place libre : en spirale autour du point
+  for (let i = out.length; i < n; i++) out.push({ x: pct(x + Math.cos(i * 2.4) * 2.6 * Math.sqrt(i)), y: pct(y + Math.sin(i * 2.4) * 2.6 * Math.sqrt(i)) });
+  return out;
+}
+
+// ---------------------------------------------------------------- chronique de campagne (journal automatique des séances)
+state.chronique = Object.assign({ seances: [], courante: { debut: Date.now(), evts: [] } }, state.chronique || {});
+/** Note un événement public dans la séance en cours (combats, butin, morts, niveaux, récit…). */
+function noter(type, data = {}) {
+  const c = state.chronique.courante;
+  const dernier = c.evts[c.evts.length - 1];
+  if (type === 'lieu' && dernier && dernier.type === 'lieu' && dernier.titre === data.titre) return;
+  c.evts.push({ t: Date.now(), type, ...data });
+  if (c.evts.length > 1500) c.evts.splice(0, c.evts.length - 1500);
+}
+/** Nom d'un monstre sans son numéro (« Gobelin 3 » → « Gobelin »). */
+const nomSansNumero = (s) => String(s || '').replace(/\s+\d+$/, '');
 
 // ---------------------------------------------------------------- éclairage dynamique (par carte)
 const TYPES_LUMIERE = ['aucune', 'bougie', 'torche', 'lanterne', 'feu', 'magique', 'arcane', 'infernale', 'feerique', 'lune'];
@@ -885,6 +1005,56 @@ function dansBrouillard(x, y) {
   if (c < 0 || r < 0 || c >= b.cols || r >= b.rows) return false;
   return b.vu[c + r * b.cols] !== '1';
 }
+// ---- contours tracés par le MJ (images importées) : zones où les pions peuvent aller, obstacles. Jamais envoyés aux joueurs.
+const MAX_CONTOURS = 100;
+const MAX_POINTS = 400;
+function contourPropre(p) {
+  if (!p || !Array.isArray(p.pts)) return null;
+  const pts = [];
+  for (const q of p.pts.slice(0, MAX_POINTS)) {
+    if (!Array.isArray(q)) continue;
+    const x = Number(q[0]);
+    const y = Number(q[1]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    pts.push([Math.round(pct(x) * 100) / 100, Math.round(pct(y) * 100) / 100]);
+  }
+  if (pts.length < 3) return null;
+  return { type: p.type === 'obstacle' ? 'obstacle' : 'zone', pts };
+}
+/** Point dans un polygone (règle pair-impair). */
+function dansPolygone(x, y, pts) {
+  let dedans = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+/** Un pion peut-il se tenir ici ? (dans une zone s'il y en a, hors de tout obstacle) */
+function pointLibre(sc, x, y) {
+  const cs = (sc && sc.contours) || [];
+  if (!cs.length) return true;
+  let zones = 0;
+  let dansZone = false;
+  for (const c of cs) {
+    if (c.type === 'obstacle') { if (dansPolygone(x, y, c.pts)) return false; } else { zones++; if (!dansZone && dansPolygone(x, y, c.pts)) dansZone = true; }
+  }
+  return !zones || dansZone;
+}
+/** Jusqu'où le pion peut-il aller sur le trajet a → b sans franchir un contour ? null s'il ne peut pas bouger. */
+function trajetLibre(sc, a, b) {
+  if (!sc || !sc.contours || !sc.contours.length) return b;
+  if (pointLibre(sc, b.x, b.y) && !pointLibre(sc, a.x, a.y)) return b; // il était hors limites (contour tracé après coup) : il peut rentrer
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.2));
+  let dernier = null;
+  for (let i = 0; i <= n; i++) {
+    const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n };
+    if (pointLibre(sc, p.x, p.y)) dernier = p;
+    else if (dernier || i > 0) break;
+  }
+  return dernier;
+}
 /** Exploration : un pion de joueur révèle les cases qu'il voit (portée de vue, murs qui bloquent). Renvoie true si du nouveau. */
 function explorer(t) {
   const sc = activeScene();
@@ -947,6 +1117,42 @@ function cellFromCols(w, cols) {
   const n = Math.round(Number(cols));
   if (!(W > 0 && W < 30000) || !(n >= 2 && n <= 300)) return null;
   return Math.max(8, W / n);
+}
+/** Battle map toute faite (générateur, modèle de séance) : tout est vérifié case par case. */
+function sceneDepuis(p = {}) {
+  const cols = num(p.cols, 4, 100, 20);
+  const rows = num(p.rows, 4, 100, 14);
+  const sc = { id: uid(), titre: str(p.titre, 60).trim() || 'Battle map', image: null, cols, rows, fond: SOLS.includes(p.fond) ? p.fond : 'herbe', sol: {}, deco: {} };
+  const remplir = (src, calque, permis) => {
+    if (!src || typeof src !== 'object') return;
+    let n = 0;
+    for (const [k, v] of Object.entries(src)) {
+      if (++n > 12000) break;
+      const m = /^(\d{1,3}),(\d{1,3})$/.exec(k);
+      if (!m || Number(m[1]) >= cols || Number(m[2]) >= rows || !permis.includes(v)) continue;
+      sc[calque][Number(m[1]) + ',' + Number(m[2])] = v;
+    }
+  };
+  remplir(p.sol, 'sol', SOLS);
+  remplir(p.deco, 'deco', DECOS);
+  const e = p.eclairage && typeof p.eclairage === 'object' ? p.eclairage : null;
+  if (e) {
+    const ec = eclairageDe(sc);
+    ec.actif = !!e.actif;
+    const nuit = Number(e.nuit);
+    if (nuit >= 0 && nuit <= 1) ec.nuit = Math.round(nuit * 100) / 100;
+    ec.lumieres = (Array.isArray(e.lumieres) ? e.lumieres : []).slice(0, 60).map((l) => ({
+      id: uid(), x: coord(l && l.x, 50), y: coord(l && l.y, 50),
+      type: TYPES_LUMIERE.includes(l && l.type) && l.type !== 'aucune' ? l.type : 'torche', rayon: null,
+    }));
+  }
+  if (p.meteo) sc.meteo = meteoDe({ meteo: p.meteo });
+  if (Array.isArray(p.sons)) sc.sons = p.sons.slice(0, 30).map((x) => sonPropre(x || {}));
+  if (p.notes) sc.notes = str(p.notes, 8000);
+  const pr = prevuPropre(p.prevu);
+  if (pr) sc.prevu = pr;
+  if (p.brouillard) { const b = brouillardDe(sc); b.actif = true; b.auto = true; }
+  return sc;
 }
 function pruneMap(s) {
   for (const calque of ['sol', 'deco']) {
@@ -1016,6 +1222,7 @@ io.on('connection', (socket) => {
         niveau: c.niveau, ancien: avant.niveau, pvGain: Math.max(0, c.pvMax - avant.pvMax) };
       for (const so of io.sockets.sockets.values()) if (so.data.role) so.emit('niveau:up', fx);
       addLog({ type: 'niveau', text: `✨ ${c.name} atteint le niveau ${c.niveau} !` });
+      noter('niveau', { nom: c.name, niveau: c.niveau });
     }
     broadcastState();
     save();
@@ -1050,7 +1257,7 @@ io.on('connection', (socket) => {
     const from = who();
     text = str(text, 2000).trim();
     if (!from || !text) return;
-    if (narration && isMj()) return addLog({ type: 'narration', from, text });
+    if (narration && isMj()) { noter('narration', { texte: str(text, 500) }); return addLog({ type: 'narration', from, text }); }
     if (to) {
       let visibleTo, toName;
       if (to === 'mj') {
@@ -1081,9 +1288,20 @@ io.on('connection', (socket) => {
     if (!isMj() && t.ownerId !== socket.data.charId) return;
     // un joueur ne peut pas poser son pion dans le brouillard : il reste à sa dernière place visible
     if (!isMj() && dansBrouillard(pct(x), pct(y))) return socket.emit('token:bloque', { id, x: t.x, y: t.y });
+    let cible = { x: pct(x), y: pct(y) };
+    // contours du MJ : le pion s'arrête au bord
+    const sc = activeScene();
+    if (sc && sc.contours && sc.contours.length && (!isMj() || sc.contoursTous)) {
+      const ok = trajetLibre(sc, { x: t.x, y: t.y }, cible);
+      if (!ok) return socket.emit('token:bloque', { id, x: t.x, y: t.y, raison: 'contour' });
+      if (ok.x !== cible.x || ok.y !== cible.y) {
+        cible = { x: Math.round(ok.x * 1000) / 1000, y: Math.round(ok.y * 1000) / 1000 };
+        socket.emit('token:bloque', { id, ...cible, raison: 'contour' });
+      }
+    }
     const avant = visibleJoueurs(t);
-    t.x = pct(x);
-    t.y = pct(y);
+    t.x = cible.x;
+    t.y = cible.y;
     const apres = visibleJoueurs(t);
     const decouvert = explorer(t);
     for (const so of io.sockets.sockets.values()) {
@@ -1125,21 +1343,7 @@ io.on('connection', (socket) => {
     const m = trouverMonstre(modele);
     if (!m) return fail(ack, 'Monstre inconnu.');
     const n = num(nombre, 1, 20, 1);
-    const noms = [];
-    for (let i = 0; i < n; i++) {
-      const pv = pvAuxDes && /d/i.test(m.pv) ? Math.max(1, rollFormula(m.pv).total) : m.pvMoyen;
-      const t = createToken({
-        label: nextLabel(m.nom), couleur: m.couleur, taille: m.taille || 1, cache,
-        skin: { contenu: 'monstre', monstre: m.visuel || m.id, embleme: m.emb, forme: 'socle', cadre: m.cadre || 'sang' },
-        stats: { pv, ca: m.ca, attaque: m.attaque, degats: m.degats, modele: m.id },
-      });
-      noms.push(t.label);
-      if (initiative) {
-        const roll = rollFormula('1d20' + fmtMod(m.dex || 0));
-        state.initiative.entries.push({ id: uid(), name: t.label, couleur: t.couleur, tokenId: t.id, valeur: roll.total, cache: !!cache });
-      }
-    }
-    if (initiative) sortInitiative();
+    const noms = poserMonstres(m, n, { cache, initiative, pvAuxDes });
     addLog({ type: 'system', text: `👹 Ajout${n > 1 ? 's' : ''} : ${noms.join(', ')}${cache ? ' (cachés)' : ''}.`, visibleTo: [] });
     broadcastState();
     save();
@@ -1244,6 +1448,7 @@ io.on('connection', (socket) => {
       c.pv = 1;
       majInconscience(c);
       text = `🌟 20 naturel ! ${c.name} reprend connaissance avec 1 PV.`;
+      noter('exploit', { texte: `${c.name} revient d'entre les morts sur un 20 naturel` });
     } else {
       if (nat === 1) m.ko += 2; else if (nat >= 10) m.ok += 1; else m.ko += 1;
       text = bilanMort(c) || `${nat >= 10 ? '✓ Succès' : nat === 1 ? '✗✗ 1 naturel : deux échecs' : '✗ Échec'} contre la mort pour ${c.name} (${m.ok} ✓ · ${m.ko} ✗).`;
@@ -1289,6 +1494,7 @@ io.on('connection', (socket) => {
     const partXp = Math.floor(num(xp, 0, 9999999, 0) / k);
     if (partXp) { for (const c of list) c.xp = Math.min(9999999, (Number(c.xp) || 0) + partXp); parts.push(`${partXp} XP`); }
     if (!parts.length) return fail(ack, 'Rien à partager (montants trop petits pour le nombre de personnages ?).');
+    noter('butin', { texte: `${parts.join(', ')}${k > 1 ? ' chacun' : ''} pour ${list.map((c) => c.name).join(', ')}` });
     addLog({ type: 'system', text: `💰 Butin partagé ${k > 1 ? `entre ${list.map((c) => c.name).join(', ')}` : `avec ${list[0].name}`} : ${parts.join(', ')}${k > 1 ? ' chacun' : ''}.`
       + (restes.length ? ` Reste à répartir : ${restes.join(', ')}.` : '') });
     broadcastState();
@@ -1313,6 +1519,7 @@ io.on('connection', (socket) => {
   const montrerDoc = (d) => {
     for (const so of io.sockets.sockets.values()) if (so.data.role === 'player' && docVisible(d, so)) so.emit('doc:recu', { id: d.id });
     const qui = d.pour ? d.pour.map((id) => state.characters[id] && state.characters[id].name).filter(Boolean) : null;
+    if (!qui) noter('document', { titre: d.titre });
     if (!qui || qui.length) addLog({ type: 'system', text: `📜 Document partagé${qui ? ` avec ${qui.join(', ')}` : ''} : « ${d.titre} »`, visibleTo: d.pour });
   };
   socket.on('doc:creer', mjOnly(({ titre, texte, data, pour } = {}, ack) => {
@@ -1387,6 +1594,214 @@ io.on('connection', (socket) => {
   }));
   socket.on('bestiaire:supprimer', mjOnly(({ id } = {}) => {
     state.bestiairePerso = state.bestiairePerso.filter((x) => x.id !== id);
+    broadcastState();
+    save();
+  }));
+
+  // ---- rencontre « clé en main » : monstres posés (cachés) autour de leur cachette, note tactique dans les notes de la carte
+  const poserGroupes = (groupes, x, y, opts) => {
+    const liste = (Array.isArray(groupes) ? groupes : []).slice(0, 8)
+      .map((g) => ({ m: trouverMonstre(g && g.modele), n: num(g && g.nombre, 1, 20, 1) })).filter((g) => g.m);
+    if (!liste.length) return null;
+    const places = placesAutour(pct(x), pct(y), liste.reduce((s, g) => s + g.n, 0));
+    let k = 0;
+    const noms = [];
+    for (const g of liste) { noms.push(...poserMonstres(g.m, g.n, { ...opts, positions: places.slice(k, k + g.n) })); k += g.n; }
+    return noms;
+  };
+  socket.on('rencontre:poser', mjOnly(({ groupes, x, y, cache = true, initiative = false, pvAuxDes, note } = {}, ack) => {
+    const sc = activeScene();
+    if (!sc) return fail(ack, 'Affiche d\'abord une carte.');
+    const noms = poserGroupes(groupes, x, y, { cache: !!cache, initiative: !!initiative, pvAuxDes: !!pvAuxDes });
+    if (!noms) return fail(ack, 'Aucun monstre à poser.');
+    if (note) sc.notes = str((sc.notes ? sc.notes.trimEnd() + '\n\n' : '') + str(note, 3000), 8000);
+    addLog({ type: 'system', text: `👹 Rencontre préparée : ${noms.join(', ')}${cache ? ' (cachés)' : ''}.`, visibleTo: [] });
+    broadcastState();
+    save();
+    ok(ack, { noms });
+  }));
+  // rencontre prévue avec la carte (modèles de séance) : posée d'un clic, cachée
+  socket.on('rencontre:prevue', mjOnly((p = {}, ack) => {
+    const sc = activeScene();
+    const pr = sc && sc.prevu;
+    if (!pr) return fail(ack, 'Aucune rencontre prévue sur cette carte.');
+    const noms = poserGroupes(pr.groupes, pr.x, pr.y, { cache: true, initiative: !!p.initiative });
+    if (!noms) return fail(ack, 'Monstres introuvables dans le bestiaire.');
+    pr.pose = true;
+    addLog({ type: 'system', text: `👹 Rencontre prévue posée : ${noms.join(', ')} (cachés).`, visibleTo: [] });
+    broadcastState();
+    save();
+    ok(ack, { noms });
+  }));
+
+  // ---- entrée de boss : bannière plein écran, tremblement, musique de boss, caméra sur lui
+  socket.on('boss:entree', mjOnly(({ id, titre, musique: avecMusique = true } = {}, ack) => {
+    const t = state.tokens[id];
+    if (!t) return fail(ack, 'Pion introuvable.');
+    t.cache = false;
+    t.titreBoss = str(titre, 60).trim();
+    // le brouillard se lève autour de lui : tout le monde doit le voir arriver
+    const b = activeScene() && activeScene().brouillard;
+    if (b && b.actif && b.vu) {
+      const [c0, r0] = fogCell(b, t);
+      const R = 2 + Math.ceil(t.taille || 1);
+      const vu = b.vu.split('');
+      for (let r = Math.max(0, r0 - R); r <= Math.min(b.rows - 1, r0 + R); r++) {
+        for (let c = Math.max(0, c0 - R); c <= Math.min(b.cols - 1, c0 + R); c++) if (Math.hypot(c - c0, r - r0) <= R + 0.3) vu[c + r * b.cols] = '1';
+      }
+      b.vu = vu.join('');
+    }
+    if (avecMusique) musique.piste = 'boss';
+    const nom = t.ownerId ? t.label : nomSansNumero(t.label);
+    const fx = { id: t.id, nom, titre: t.titreBoss, couleur: t.couleur, skin: t.skin, x: t.x, y: t.y, sceneId: state.scene.actif };
+    for (const so of io.sockets.sockets.values()) if (so.data.role) so.emit('boss:entree', fx);
+    addLog({ type: 'narration', from: who(), text: `👑 ${nom}${t.titreBoss ? `, ${t.titreBoss},` : ''} entre en scène !` });
+    noter('boss', { nom, titre: t.titreBoss });
+    broadcastState();
+    save();
+    ok(ack);
+  }));
+
+  // ---- caméra du MJ : centre et cadre la vue de tous les joueurs (x, y : centre en % ; sx, sy : part de la carte visible)
+  let derniereCamera = 0;
+  socket.on('camera:montrer', mjOnly(({ x, y, sx, sy, doux } = {}) => {
+    if (Date.now() - derniereCamera < 120) return;
+    derniereCamera = Date.now();
+    const v = { x: pct(x), y: pct(y), sx: Math.min(4, Math.max(0.02, Number(sx) || 1)), sy: Math.min(4, Math.max(0.02, Number(sy) || 1)),
+      doux: doux !== false, sceneId: state.scene.actif };
+    for (const so of io.sockets.sockets.values()) if (so.data.role === 'player') so.emit('camera', v);
+  }));
+
+  // ---- météo animée et bruitages d'ambiance de la carte affichée
+  socket.on('meteo:regler', mjOnly((p = {}) => {
+    const sc = activeScene();
+    if (!sc) return;
+    sc.meteo = meteoDe({ meteo: { ...meteoDe(sc), ...p } });
+    broadcastState();
+    save();
+  }));
+  socket.on('sons:ajouter', mjOnly((p = {}, ack) => {
+    const sc = activeScene();
+    if (!sc) return fail(ack, 'Affiche d\'abord une carte.');
+    sc.sons = sc.sons || [];
+    if (sc.sons.length >= 30) return fail(ack, 'Trop de bruitages sur cette carte (30).');
+    const s = sonPropre(p);
+    sc.sons.push(s);
+    broadcastState();
+    save();
+    ok(ack, { id: s.id });
+  }));
+  socket.on('sons:modifier', mjOnly(({ id, ...p } = {}) => {
+    const sc = activeScene();
+    const i = sc && sc.sons ? sc.sons.findIndex((x) => x.id === id) : -1;
+    if (i < 0) return;
+    sc.sons[i] = sonPropre(p, sc.sons[i]);
+    broadcastState();
+    save();
+  }));
+  socket.on('contours:ajouter', mjOnly((p = {}, ack) => {
+    const sc = activeScene();
+    if (!sc) return fail(ack, "Affiche d'abord une carte.");
+    const c = contourPropre(p);
+    if (!c) return fail(ack, 'Il faut au moins 3 points.');
+    sc.contours = sc.contours || [];
+    if (sc.contours.length >= MAX_CONTOURS) return fail(ack, `Pas plus de ${MAX_CONTOURS} contours par carte.`);
+    c.id = uid();
+    sc.contours.push(c);
+    broadcastState();
+    save();
+    ok(ack, { id: c.id });
+  }));
+  socket.on('contours:modifier', mjOnly((p = {}, ack) => {
+    const sc = activeScene();
+    if (!sc) return fail(ack, "Affiche d'abord une carte.");
+    if ('tous' in p) sc.contoursTous = !!p.tous;
+    const c = p.id && (sc.contours || []).find((x) => x.id === p.id);
+    if (c) {
+      if ('type' in p) c.type = p.type === 'obstacle' ? 'obstacle' : 'zone';
+      if ('pts' in p) { const n = contourPropre({ pts: p.pts }); if (n) c.pts = n.pts; }
+    }
+    broadcastState();
+    save();
+    ok(ack);
+  }));
+  socket.on('contours:supprimer', mjOnly(({ id } = {}) => {
+    const sc = activeScene();
+    if (!sc || !sc.contours) return;
+    sc.contours = id === '*' ? [] : sc.contours.filter((x) => x.id !== id);
+    broadcastState();
+    save();
+  }));
+  socket.on('sons:supprimer', mjOnly(({ id } = {}) => {
+    const sc = activeScene();
+    if (!sc || !sc.sons) return;
+    sc.sons = id === '*' ? [] : sc.sons.filter((x) => x.id !== id);
+    broadcastState();
+    save();
+  }));
+
+  // ---- battle map générée (sol, décor, lumières…) ou séance toute prête (cartes + déroulé)
+  socket.on('scene:generee', mjOnly((p = {}, ack) => {
+    const sc = sceneDepuis(p);
+    state.scenes.push(sc);
+    if (p.afficher !== false) {
+      state.scene.actif = sc.id;
+      system(`Nouvelle scène : ${sc.titre}`);
+      noter('lieu', { titre: sc.titre });
+    }
+    broadcastState();
+    save();
+    ok(ack, { id: sc.id });
+  }));
+  socket.on('seance:modele', mjOnly(({ titre, scenes, etapes } = {}, ack) => {
+    const cles = {};
+    const nouvelles = (Array.isArray(scenes) ? scenes : []).slice(0, 8).map((p) => { const sc = sceneDepuis(p); cles[str(p.cle, 30)] = sc.id; return sc; });
+    const slides = (Array.isArray(etapes) ? etapes : []).slice(0, 60).map((e) => {
+      if (e && e.type === 'carte') return cles[e.scene] ? newSlide({ ...e, type: 'carte', sceneId: cles[e.scene] }) : null;
+      return newSlide(e || {});
+    }).filter(Boolean);
+    if (!slides.length) return fail(ack, 'Modèle vide.');
+    state.scenes.push(...nouvelles);
+    const deck = { id: uid(), titre: str(titre, 80).trim() || 'Séance', slides };
+    state.slides.decks.push(deck);
+    broadcastState();
+    save();
+    ok(ack, { deckId: deck.id, scenes: nouvelles.length });
+  }));
+
+  // ---- chronique de la campagne
+  socket.on('chronique:lire', ({ id } = {}, ack) => {
+    if (!socket.data.role) return fail(ack, 'Non connecté.');
+    if (id === 'courante') {
+      if (!isMj()) return fail(ack, 'Réservé au MJ.');
+      return ok(ack, { seance: { id: 'courante', titre: 'Séance en cours', debut: state.chronique.courante.debut, evts: state.chronique.courante.evts } });
+    }
+    const s = state.chronique.seances.find((x) => x.id === id);
+    if (!s) return fail(ack, 'Séance introuvable.');
+    ok(ack, { seance: s });
+  });
+  socket.on('chronique:clore', mjOnly(({ titre, resume } = {}, ack) => {
+    const c = state.chronique.courante;
+    if (!c.evts.length && !str(resume, 10).trim()) return fail(ack, 'Rien à raconter pour l\'instant : la séance n\'a pas commencé.');
+    const numero = state.chronique.seances.reduce((m, s) => Math.max(m, s.numero || 0), 0) + 1;
+    const s = { id: uid(), numero, titre: str(titre, 100).trim() || `Séance ${numero}`, debut: c.debut, fin: Date.now(), resume: str(resume, 8000), evts: c.evts };
+    state.chronique.seances.push(s);
+    state.chronique.courante = { debut: Date.now(), evts: [] };
+    addLog({ type: 'narration', from: who(), text: `📖 La chronique s'enrichit d'un nouveau chapitre : « ${s.titre} ». (onglet Chronique)` });
+    broadcastState();
+    save();
+    ok(ack, { id: s.id });
+  }));
+  socket.on('chronique:modifier', mjOnly(({ id, titre, resume } = {}) => {
+    const s = state.chronique.seances.find((x) => x.id === id);
+    if (!s) return;
+    if (titre !== undefined) s.titre = str(titre, 100).trim() || s.titre;
+    if (resume !== undefined) s.resume = str(resume, 8000);
+    broadcastState();
+    save();
+  }));
+  socket.on('chronique:supprimer', mjOnly(({ id } = {}) => {
+    state.chronique.seances = state.chronique.seances.filter((x) => x.id !== id);
     broadcastState();
     save();
   }));
@@ -1645,7 +2060,7 @@ io.on('connection', (socket) => {
   socket.on('scene:activer', mjOnly(({ id } = {}) => {
     const s = state.scenes.find((x) => x.id === id);
     state.scene.actif = s ? s.id : null;
-    if (s) system(`Nouvelle scène : ${s.titre}`);
+    if (s) { system(`Nouvelle scène : ${s.titre}`); noter('lieu', { titre: s.titre }); }
     broadcastState();
     save();
   }));
@@ -1975,6 +2390,8 @@ io.on('connection', (socket) => {
   }));
 
   socket.on('init:clear', mjOnly(() => {
+    if (ini.entries.length) noter('finCombat', { rounds: ini.round });
+    combatNote = false;
     ini.entries = [];
     ini.actif = null;
     ini.round = 1;

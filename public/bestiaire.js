@@ -75,7 +75,14 @@ $('#mo-edit').addEventListener('submit', (ev) => {
     viderFormulaire();
     $('#mo-edit-box').open = false;
     // on le sélectionne pour pouvoir l'ajouter tout de suite
-    setTimeout(() => { $('#monster-model').value = res.id; renderBestiaire(); }, 100);
+    // (la liste n'est reconstruite qu'à l'arrivée du nouvel état : on attend que l'option existe)
+    let essais = 0;
+    const choisir = () => {
+      renderBestiaire();
+      const sel = $('#monster-model');
+      if ([...sel.options].some((o) => o.value === res.id)) { sel.value = res.id; renderBestiaire(); } else if (++essais < 30) setTimeout(choisir, 100);
+    };
+    setTimeout(choisir, 50);
   });
 });
 
