@@ -1,6 +1,6 @@
 'use strict';
 /* Contours (MJ) : sur une image importée, le MJ trace les limites de la carte.
-   🟩 Zone praticable : les pions doivent rester dedans. ⛔ Obstacle : ils ne peuvent pas y entrer.
+   🟩 Limites : les pions qui sont dedans y restent. ⛔ Zone interdite : ils ne peuvent pas y entrer.
    Le serveur arrête les pions au bord ; les joueurs ne reçoivent jamais les contours. */
 
 const ctSvg = $('#contours-svg');
@@ -95,10 +95,10 @@ function renderContoursPanel() {
   let nz = 0;
   let no = 0;
   $('#ct-list').replaceChildren(...liste.map((c) => {
-    const nom = c.type === 'zone' ? `🟩 Zone ${++nz}` : `⛔ Obstacle ${++no}`;
+    const nom = c.type === 'zone' ? `🟩 Limites ${++nz}` : `⛔ Zone interdite ${++no}`;
     return el('li', { class: c.id === ctSel ? 'sel' : '' },
       el('button', { type: 'button', class: 'tiny-btn grow', title: 'Sélectionner (pour ajuster ses points)', onclick: () => { ctSel = ctSel === c.id ? null : c.id; renderContours(); renderContoursPanel(); } }, `${nom} · ${c.pts.length} points`),
-      el('button', { type: 'button', class: 'tiny-btn', title: c.type === 'zone' ? 'En faire un obstacle' : 'En faire une zone praticable',
+      el('button', { type: 'button', class: 'tiny-btn', title: c.type === 'zone' ? 'En faire une zone interdite' : 'En faire des limites de salle',
         onclick: () => socket.emit('contours:modifier', { id: c.id, type: c.type === 'zone' ? 'obstacle' : 'zone' }) }, '⇄'),
       el('button', { type: 'button', class: 'tiny-btn', title: 'Supprimer ce contour', onclick: () => socket.emit('contours:supprimer', { id: c.id }) }, '✕'));
   }));
@@ -132,7 +132,7 @@ function finirTrace() {
   socket.emit('contours:ajouter', { type, pts }, (res) => {
     if (res && !res.ok) return toast(res.error);
     ctSel = res.id;
-    toast(type === 'zone' ? '🟩 Zone tracée : les pions des joueurs ne pourront pas en sortir.' : '⛔ Obstacle tracé : les pions des joueurs ne pourront pas y entrer.');
+    toast(type === 'zone' ? '🟩 Limites tracées : les pions des joueurs qui sont dedans ne pourront pas en sortir.' : '⛔ Zone interdite tracée : les pions des joueurs ne pourront pas y entrer.');
   });
   renderContours();
   renderContoursPanel();

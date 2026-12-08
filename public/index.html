@@ -130,10 +130,10 @@
             </div>
             <div id="me-contours" class="col me-contours">
               <span class="fig-label">✏️ Contours <span class="muted tiny">— invisibles pour les joueurs</span></span>
-              <p class="muted tiny">Trace les limites de la carte : les pions des joueurs s'arrêtent au bord et ne peuvent pas en sortir.</p>
+              <p class="muted tiny">Pour interdire un endroit aux joueurs (gouffre, mur, rivière…), trace une <strong>⛔ zone interdite</strong>. Pour enfermer les pions dans une pièce, trace ses <strong>🟩 limites</strong>.</p>
               <div class="row wrap">
-                <button type="button" id="ct-zone" class="small" title="Les pions doivent rester à l'intérieur (pièce, couloir, clairière…)">🟩 Zone praticable</button>
-                <button type="button" id="ct-obstacle" class="small" title="Les pions ne peuvent pas y entrer (pilier, rivière, gouffre…)">⛔ Obstacle</button>
+                <button type="button" id="ct-zone" class="small" title="Les pions qui sont dedans ne peuvent pas en sortir (pièce, couloir, clairière…)">🟩 Limites de la salle</button>
+                <button type="button" id="ct-obstacle" class="small" title="Les pions ne peuvent pas y entrer (pilier, rivière, gouffre, mur…)">⛔ Zone interdite</button>
               </div>
               <p id="ct-aide" class="ct-aide tiny" hidden>Clique pour poser les points (ou glisse pour dessiner à main levée). Pour fermer : clique le premier point, double-clic ou Entrée. Clic droit ou Retour arrière : enlever le dernier point. Échap : abandonner.</p>
               <ul id="ct-list" class="ct-list"></ul>
@@ -540,6 +540,10 @@
               <div class="col grow">
                 <label class="check">Nom <input id="moe-nom" maxlength="40" required class="grow" placeholder="ex : Gardien de la crypte"></label>
                 <label class="check">Dessin <select id="moe-visuel" class="grow"></select></label>
+                <div class="row">
+                  <label class="small btn-file" title="Remplace le dessin par ton image (recadrée en carré)">🖼 Importer une image<input type="file" id="moe-image" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+                  <button type="button" id="moe-image-retirer" class="tiny-btn" title="Revenir au dessin" hidden>✕ Retirer l'image</button>
+                </div>
               </div>
             </div>
             <div class="row wrap">
@@ -617,9 +621,14 @@
         <div class="row wrap">
           <label class="check">Lieu <select id="gen-re-lieu"></select></label>
           <label class="check">Difficulté <select id="gen-re-diff"><option value="facile">Facile</option><option value="moyenne" selected>Moyenne</option><option value="difficile">Difficile</option><option value="mortelle">Mortelle</option></select></label>
+          <label class="check">Ennemis <select id="gen-re-nb"><option value="">Au hasard</option><option value="1-1">Un seul, plus costaud</option><option value="2-4" selected>Un petit groupe (2 à 4)</option><option value="5-12">Une horde (5 à 12)</option></select></label>
           <button type="button" id="gen-re-ok" class="primary small">🎲 Générer</button>
         </div>
-        <p id="gen-re-groupe" class="muted tiny"></p>
+        <div class="row wrap">
+          <label class="check" title="Laisse vide pour compter les personnages connectés à la partie">Joueurs <input id="gen-re-joueurs" type="number" min="1" max="10" class="w70" placeholder="auto"></label>
+          <label class="check" title="Laisse vide pour prendre le niveau des personnages">Niveau <input id="gen-re-niveau" type="number" min="1" max="20" class="w70" placeholder="auto"></label>
+          <span id="gen-re-groupe" class="muted tiny grow"></span>
+        </div>
         <div id="gen-re-res" class="gen-res"></div>
       </section>
     </div>
@@ -639,8 +648,15 @@
           </select>
           <select id="token-camp" title="Clan du pion"><option value="pnj">🧑 PNJ</option><option value="monstre">👹 Monstre</option><option value="equipe">🛡 Équipe</option></select>
           <label class="check"><input type="checkbox" id="token-hidden"> Caché</label>
+          <span class="token-img-row">
+            <span id="token-img-apercu" class="token-img-apercu" hidden></span>
+            <button type="button" id="token-img-btn" class="small" title="Importer une image pour ce pion (recadrée en carré)">🖼 Image…</button>
+            <button type="button" id="token-img-retirer" class="tiny-btn" title="Retirer l'image" hidden>✕</button>
+            <input type="file" id="token-img" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          </span>
           <button class="primary">Ajouter</button>
         </form>
+        <p class="muted tiny">💡 Glisse une ou plusieurs images directement sur la carte : chacune devient un pion (PNJ ou monstre selon le clan choisi ci-dessus), posé là où tu lâches.</p>
         <ul id="token-list" class="list"></ul>
         <button id="monsters-clean" class="small" type="button">💀 Retirer les monstres vaincus</button>
 
@@ -938,6 +954,7 @@
       <button class="danger grow-btn" id="dmg-hit">💥 Infliger</button>
       <button type="button" class="ok grow-btn" id="dmg-heal">💚 Soigner</button>
     </div>
+    <button type="button" class="small dmg-temp-btn" id="dmg-temp" title="Donne ce montant en PV temporaires : ils absorbent les prochains dégâts. Ils ne se cumulent pas (on garde le plus haut).">🛡 PV temporaires</button>
   </form>
   <div id="dmg-monster" class="dmg-monster"></div>
   <details id="dmg-etats-box" class="dmg-etats-box">
@@ -1076,6 +1093,9 @@
 <script src="tresor.js"></script>
 <script src="outils-carte.js"></script>
 <script src="documents.js"></script>
+<script src="pions-import.js"></script>
+<script src="pv-visuels.js"></script>
+<script src="fiche-monstre.js"></script>
 <script src="bestiaire.js"></script>
 <script src="generateurs.js"></script>
 <script src="meteo.js"></script>

@@ -254,6 +254,21 @@ function removeTokenImage(t) {
   if (img && /^\/images\/pion-[a-f0-9]+\.(png|jpg|webp)$/.test(img)) fs.unlink(path.join(IMG_DIR, path.basename(img)), () => {});
 }
 
+/** Image importée par le MJ pour un pion (data URL) : enregistrée sous /images/<prefixe>-xxx ; null si invalide. */
+function ecrireImagePion(data, prefixe = 'pion') {
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(String(data || ''));
+  if (!m || m[2].length > 4e6) return null;
+  const file = `${prefixe}-${uid()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+  fs.writeFileSync(path.join(IMG_DIR, file), Buffer.from(m[2], 'base64'));
+  return '/images/' + file;
+}
+/** Image d'un monstre du bestiaire perso : effacée seulement si plus aucun monstre ni pion ne s'en sert. */
+function oublierImageBete(img) {
+  if (!img || !/^\/images\/bete-[a-f0-9]+\.(png|jpg|webp)$/.test(img)) return;
+  if (state.bestiairePerso.some((m) => m.image === img) || Object.values(state.tokens).some((t) => t.skin && t.skin.image === img)) return;
+  fs.unlink(path.join(IMG_DIR, path.basename(img)), () => {});
+}
+
 /** Première place libre en haut à gauche de la carte, pour que les nouveaux pions ne se chevauchent pas. */
 function freeSpot(taille = 1) {
   const taken = Object.values(state.tokens);
@@ -317,7 +332,7 @@ function bilanMort(c) {
   return '';
 }
 
-function createToken({ label, couleur, taille = 1, ownerId = null, cache = false, skin = null, stats = null, camp = null }) {
+function createToken({ label, couleur, taille = 1, ownerId = null, cache = false, skin = null, stats = null, camp = null, image = null, x = null, y = null }) {
   const t = {
     id: uid(), label: str(label, 30), couleur: isColor(couleur) ? couleur : '#8b1e1e',
     taille: tailleOk(taille), ownerId, cache: !!cache,
@@ -325,6 +340,11 @@ function createToken({ label, couleur, taille = 1, ownerId = null, cache = false
     ...freeSpot(tailleOk(taille)),
     skin: normalizeSkin(skin || (ownerId ? { contenu: 'figurine', forme: 'socle', cadre: 'or' } : { cadre: 'simple' })),
   };
+  if (image && /^\/images\/(pion|bete)-[a-f0-9]+\.(png|jpg|webp)$/.test(image)) { t.skin.image = image; t.skin.contenu = 'image'; }
+  if (Number.isFinite(Number(x)) && Number.isFinite(Number(y)) && x !== null && y !== null) {
+    t.x = Math.min(100, Math.max(0, Number(x)));
+    t.y = Math.min(100, Math.max(0, Number(y)));
+  }
   // Monstres / PNJ : points de vie, CA et attaque (les PV des joueurs sont sur leur fiche)
   if (!ownerId && stats) {
     t.pvMax = num(stats.pv, 1, 9999, 10);
@@ -345,8 +365,10 @@ function poserMonstres(m, n, { cache, initiative, pvAuxDes, positions } = {}) {
     const pv = pvAuxDes && /d/i.test(m.pv) ? Math.max(1, rollFormula(m.pv).total) : m.pvMoyen;
     const t = createToken({
       label: nextLabel(m.nom), couleur: m.couleur, taille: m.taille || 1, cache,
-      skin: { contenu: 'monstre', monstre: m.visuel || m.id, embleme: m.emb, forme: 'socle', cadre: m.cadre || 'sang' },
+      skin: m.image ? { contenu: 'image', embleme: m.emb, forme: 'rond', cadre: m.cadre || 'sang' }
+        : { contenu: 'monstre', monstre: m.visuel || m.id, embleme: m.emb, forme: 'socle', cadre: m.cadre || 'sang' },
       stats: { pv, ca: m.ca, attaque: m.attaque, degats: m.degats, modele: m.id },
+      image: m.image || null,
     });
     if (positions && positions[i]) { t.x = positions[i].x; t.y = positions[i].y; }
     noms.push(t.label);
@@ -579,14 +601,17 @@ function viewFor(so) {
     characters[c.id] = isMj || c.id === so.data.charId
       ? { ...c, online: online.has(c.id) }
       : { id: c.id, name: c.name, race: c.race, classe: c.classe, niveau: c.niveau, pv: c.pv, pvMax: c.pvMax,
-          couleur: c.couleur, online: online.has(c.id), resume: true };
+          pvTemp: c.pvTemp || 0, couleur: c.couleur, online: online.has(c.id), resume: true };
   }
   const tokens = {};
   for (const t of Object.values(state.tokens)) {
     if (!isMj && !visibleJoueurs(t)) continue;
     // Les joueurs ne voient pas les PV exacts des monstres : seulement leur état (par quarts)
-    tokens[t.id] = isMj || t.ownerId || !t.pvMax ? t
-      : { ...t, pv: undefined, pvMax: undefined, attaque: undefined, degats: undefined, sante: t.pv <= 0 ? 0 : Math.ceil((t.pv / t.pvMax) * 4) / 4 };
+    // (ni sa fiche : caractéristiques, capacités, notes du MJ)
+    tokens[t.id] = isMj || t.ownerId ? t
+      : !t.pvMax ? { ...t, stats: undefined, capacites: undefined, notes: undefined, attaque: undefined, degats: undefined }
+        : { ...t, pv: undefined, pvMax: undefined, pvTemp: undefined, attaque: undefined, degats: undefined, stats: undefined, capacites: undefined, notes: undefined,
+          sante: t.pv <= 0 ? 0 : Math.ceil((t.pv / t.pvMax) * 4) / 4 };
   }
   const active = state.scenes.find((s) => s.id === state.scene.actif);
   const ini = state.initiative;
@@ -632,9 +657,9 @@ function viewFor(so) {
     projection: isMj ? currentProjection() : sansNotes(currentProjection()),
     musique,
     musiquesPerso: state.musiquesPerso,
-    bestiaire: isMj ? tousMonstres().map(({ id, nom, fp, pv, pvMoyen, ca, dex, emb, couleur, cadre, taille, attaque, degats, visuel, perso, notes }) => ({
+    bestiaire: isMj ? tousMonstres().map(({ id, nom, fp, pv, pvMoyen, ca, dex, emb, couleur, cadre, taille, attaque, degats, visuel, perso, notes, image }) => ({
       id, nom, fp, pv, pvMoyen, ca, dex: dex || 0, emb, couleur, cadre: cadre || 'sang', taille: taille || 1, attaque, degats,
-      visuel: visuel || id, perso: !!perso, notes: notes || '' })) : null,
+      visuel: visuel || id, perso: !!perso, notes: notes || '', image: image || null })) : null,
     documents: state.documents.filter((d) => docVisible(d, so)),
     slides: isMj ? { decks: state.slides.decks } : null,
     chronique: {
@@ -664,6 +689,21 @@ function addLog(entry) {
 }
 
 const system = (text) => addLog({ type: 'system', text });
+
+/** PV temporaires (règle de D&D 5e : ils ne se cumulent pas, on garde le plus haut). Renvoie false si le pion n'a pas de PV. */
+function donnerPvTemp(t, n) {
+  const c = t.ownerId && state.characters[t.ownerId];
+  const cible = c || (t.pvMax ? t : null);
+  if (!cible) return false;
+  const nom = c ? c.name : t.label;
+  const avant = cible.pvTemp || 0;
+  cible.pvTemp = Math.min(999, Math.max(avant, n));
+  // les joueurs ne connaissent pas les PV exacts des monstres : message sans chiffre pour eux
+  const text = avant >= n ? (c ? `🛡 ${nom} garde ses ${avant} PV temporaires (ils ne se cumulent pas).` : `🛡 ${nom} est déjà protégé.`)
+    : c ? `🛡 ${nom} reçoit ${n} PV temporaires.` : `🛡 ${nom} est protégé par une force nouvelle.`;
+  addLog({ type: 'combat', soin: true, text, visibleTo: visibleJoueurs(t) ? null : [] });
+  return true;
+}
 
 /** Dégâts (ou soins) sur un pion : la fiche du joueur, ou les PV du monstre. */
 function applyHit(t, n, soin, fx = {}) {
@@ -701,8 +741,10 @@ function applyHit(t, n, soin, fx = {}) {
       text = `💚 ${t.label} récupère des forces.`;
     } else {
       const avant = t.pv;
-      t.pv = Math.max(0, t.pv - n);
-      text = `💥 ${t.label} subit ${n} dégâts.`;
+      const absorbe = Math.min(t.pvTemp || 0, n);
+      t.pvTemp = (t.pvTemp || 0) - absorbe;
+      t.pv = Math.max(0, t.pv - (n - absorbe));
+      text = `💥 ${t.label} subit ${n} dégâts${absorbe ? ' (en partie absorbés)' : ''}.`;
       if (t.pv === 0 && avant > 0) {
         t.mort = true;
         fx = { ...fx, tue: true };
@@ -745,6 +787,7 @@ const FORMES_ZONE = ['sphere', 'cube', 'cone', 'ligne'];
 function modSauvegarde(t, k) {
   const c = t.ownerId && state.characters[t.ownerId];
   if (c) return Math.floor(((Number(c.stats[k]) || 10) - 10) / 2);
+  if (t.stats && Number(t.stats[k])) return Math.floor((Number(t.stats[k]) - 10) / 2); // fiche du monstre modifiée par le MJ
   const m = t.modele && trouverMonstre(t.modele);
   return m && k === 'dex' ? m.dex || 0 : 0;
 }
@@ -1031,8 +1074,8 @@ function dansPolygone(x, y, pts) {
   }
   return dedans;
 }
-/** Un pion peut-il se tenir ici ? (dans une zone s'il y en a, hors de tout obstacle) */
-function pointLibre(sc, x, y) {
+/** Un pion peut-il se tenir ici ? Hors de tout obstacle et, si avecZones, dans une zone praticable (s'il y en a). */
+function pointLibre(sc, x, y, avecZones = true) {
   const cs = (sc && sc.contours) || [];
   if (!cs.length) return true;
   let zones = 0;
@@ -1040,17 +1083,21 @@ function pointLibre(sc, x, y) {
   for (const c of cs) {
     if (c.type === 'obstacle') { if (dansPolygone(x, y, c.pts)) return false; } else { zones++; if (!dansZone && dansPolygone(x, y, c.pts)) dansZone = true; }
   }
-  return !zones || dansZone;
+  return !avecZones || !zones || dansZone;
 }
 /** Jusqu'où le pion peut-il aller sur le trajet a → b sans franchir un contour ? null s'il ne peut pas bouger. */
 function trajetLibre(sc, a, b) {
   if (!sc || !sc.contours || !sc.contours.length) return b;
-  if (pointLibre(sc, b.x, b.y) && !pointLibre(sc, a.x, a.y)) return b; // il était hors limites (contour tracé après coup) : il peut rentrer
+  // pion posé dans un obstacle (contour tracé après coup) : il peut en sortir, pas s'y déplacer
+  if (!pointLibre(sc, a.x, a.y, false)) return pointLibre(sc, b.x, b.y, false) ? b : null;
+  // les zones praticables ne retiennent que les pions qui sont dedans : un pion posé hors de toute zone
+  // circule librement (seuls les obstacles l'arrêtent), au lieu d'être figé sur place
+  const avecZones = pointLibre(sc, a.x, a.y, true);
   const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.2));
   let dernier = null;
   for (let i = 0; i <= n; i++) {
     const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n };
-    if (pointLibre(sc, p.x, p.y)) dernier = p;
+    if (pointLibre(sc, p.x, p.y, avecZones)) dernier = p;
     else if (dernier || i > 0) break;
   }
   return dernier;
@@ -1312,13 +1359,22 @@ io.on('connection', (socket) => {
     save();
   });
 
-  socket.on('token:add', mjOnly((p = {}) => {
-    if (!str(p.label, 30).trim()) return;
+  socket.on('token:add', mjOnly((p = {}, ack) => {
+    if (!str(p.label, 30).trim()) return fail(ack, 'Donne un nom au pion.');
     const pv = Number(p.pv);
-    createToken({ label: p.label.trim(), couleur: p.couleur, taille: p.taille, cache: p.cache, camp: p.camp,
-      stats: pv >= 1 ? { pv, ca: p.ca, attaque: p.attaque, degats: p.degats } : null });
+    let image = null;
+    if (p.image) {
+      image = ecrireImagePion(p.image, 'pion');
+      if (!image) return fail(ack, 'Image invalide ou trop lourde (PNG, JPG ou WEBP).');
+    }
+    const t = createToken({ label: p.label.trim(), couleur: p.couleur, taille: p.taille, cache: p.cache, camp: p.camp,
+      stats: pv >= 1 ? { pv, ca: p.ca, attaque: p.attaque, degats: p.degats } : null,
+      skin: image ? { contenu: 'image', forme: 'rond', cadre: p.camp === 'monstre' ? 'sang' : 'simple' }
+        : p.figurine ? { contenu: 'figurine', forme: 'socle', cadre: 'bronze', figurine: typeof p.figurine === 'object' ? p.figurine : undefined } : null,
+      image, x: p.x ?? null, y: p.y ?? null });
     broadcastState();
     save();
+    ok(ack, { id: t.id });
   }));
 
   socket.on('token:update', mjOnly(({ id, ...p } = {}) => {
@@ -1333,6 +1389,22 @@ io.on('connection', (socket) => {
       if ('pvMax' in p) { t.pvMax = num(p.pvMax, 1, 9999, t.pvMax || 10); if (t.pv == null) t.pv = t.pvMax; t.pv = Math.min(t.pv, t.pvMax); }
       if ('pv' in p && t.pvMax) { t.pv = num(p.pv, 0, t.pvMax, t.pv); t.mort = t.pv === 0; }
       if ('ca' in p) t.ca = num(p.ca, 0, 50, t.ca || 10);
+      if ('pvTemp' in p && t.pvMax) t.pvTemp = num(p.pvTemp, 0, 999, 0);
+      // fiche complète du monstre / PNJ
+      if ('vitesse' in p) t.vitesse = num(p.vitesse, 0, 99, 9);
+      if ('stats' in p && p.stats && typeof p.stats === 'object') {
+        t.stats = {};
+        for (const k of ['for', 'dex', 'con', 'int', 'sag', 'cha']) t.stats[k] = num(p.stats[k], 1, 30, 10);
+      }
+      if ('attaque' in p) t.attaque = str(p.attaque, 60).trim();
+      if ('degats' in p) {
+        const d = str(p.degats, 40).trim();
+        if (!d) t.degats = '';
+        else { try { jetDegats(d); t.degats = d; } catch { /* formule invalide : on garde l'ancienne */ } }
+      }
+      if ('capacites' in p) t.capacites = str(p.capacites, 3000);
+      if ('notes' in p) t.notes = str(p.notes, 3000);
+      if ('sansPv' in p && p.sansPv) { delete t.pv; delete t.pvMax; delete t.pvTemp; t.mort = false; }
     }
     broadcastState();
     save();
@@ -1361,7 +1433,7 @@ io.on('connection', (socket) => {
   }));
 
   // ---- dégâts et soins infligés par le MJ (un nombre, ou une formule de dés lancée une fois pour toutes les cibles)
-  socket.on('degats', mjOnly(({ cibles, montant, soin, moitie, secret } = {}, ack) => {
+  socket.on('degats', mjOnly(({ cibles, montant, soin, temp, moitie, secret } = {}, ack) => {
     const list = (Array.isArray(cibles) ? cibles : []).slice(0, 50).map((id) => state.tokens[id]).filter(Boolean);
     if (!list.length) return fail(ack, 'Choisis au moins une cible.');
     const m = String(montant ?? '').trim().replace(/\s+/g, '');
@@ -1371,12 +1443,14 @@ io.on('connection', (socket) => {
       let roll;
       try { roll = rollFormula(m); } catch (e) { return fail(ack, e.message); }
       total = roll.total;
-      addLog({ type: 'roll', from: who(), label: soin ? 'Soins' : 'Dégâts', roll, secret: !!secret, visibleTo: secret ? [] : null });
+      addLog({ type: 'roll', from: who(), label: temp ? 'PV temporaires' : soin ? 'Soins' : 'Dégâts', roll, secret: !!secret, visibleTo: secret ? [] : null });
     }
     total = Math.max(0, total);
     if (moitie) total = Math.floor(total / 2);
     if (!total) return fail(ack, 'Le montant est nul.');
-    for (const t of list) applyHit(t, total, !!soin);
+    if (temp) {
+      if (!list.filter((t) => donnerPvTemp(t, total)).length) return fail(ack, 'Ces pions n\'ont pas de PV : donne-leur des PV d\'abord.');
+    } else for (const t of list) applyHit(t, total, !!soin);
     broadcastState();
     save();
     ok(ack, { total });
@@ -1586,14 +1660,52 @@ io.on('connection', (socket) => {
       visuel: VISUELS_MONSTRES.includes(p.visuel) ? p.visuel : 'gobelin',
       attaque: str(p.attaque, 60).trim() || 'Attaque +3', degats,
       notes: str(p.notes, 2000),
+      image: ancien ? ancien.image || null : null,
     };
+    // image : data URL = nouvelle image, null = la retirer, absent = garder l'actuelle
+    const vieille = m.image;
+    if (typeof p.image === 'string' && p.image.startsWith('data:')) {
+      m.image = ecrireImagePion(p.image, 'bete');
+      if (!m.image) return fail(ack, 'Image invalide ou trop lourde (PNG, JPG ou WEBP).');
+    } else if (p.image === null) m.image = null;
     if (ancien) Object.assign(ancien, m); else state.bestiairePerso.push(m);
+    if (vieille !== m.image) oublierImageBete(vieille);
     broadcastState();
     save();
     ok(ack, { id: m.id });
   }));
+  // la fiche d'un pion devient un monstre du bestiaire perso (pour en reposer d'autres)
+  socket.on('bestiaire:depuisPion', mjOnly(({ id } = {}, ack) => {
+    const t = state.tokens[id];
+    if (!t || t.ownerId) return fail(ack, 'Pion introuvable.');
+    if (state.bestiairePerso.length >= 200) return fail(ack, 'Bestiaire plein (200 monstres).');
+    const m = t.modele && trouverMonstre(t.modele);
+    let image = null;
+    if (t.skin.contenu === 'image' && t.skin.image) {
+      if (/^\/images\/bete-/.test(t.skin.image)) image = t.skin.image;
+      else if (/^\/images\/pion-[a-f0-9]+\.(png|jpg|webp)$/.test(t.skin.image)) {
+        const file = 'bete-' + uid() + path.extname(t.skin.image);
+        try { fs.copyFileSync(path.join(IMG_DIR, path.basename(t.skin.image)), path.join(IMG_DIR, file)); image = '/images/' + file; } catch { /* image perdue : on garde le dessin */ }
+      }
+    }
+    const pvMax = t.pvMax || 10;
+    const b = {
+      id: 'p-' + uid(), perso: true, nom: nomSansNumero(t.label).slice(0, 40) || 'Monstre',
+      fp: m ? m.fp : '1', pv: String(pvMax), pvMoyen: pvMax, ca: t.ca || 10, dex: modSauvegarde(t, 'dex'),
+      emb: (m && m.emb) || t.skin.embleme || '👾', couleur: t.couleur, taille: t.taille || 1, cadre: t.skin.cadre || 'sang',
+      visuel: VISUELS_MONSTRES.includes(t.skin.monstre) ? t.skin.monstre : 'gobelin',
+      attaque: t.attaque || 'Attaque +3', degats: t.degats || '1d6',
+      notes: [t.capacites, t.notes].filter(Boolean).join('\n\n').slice(0, 2000), image,
+    };
+    state.bestiairePerso.push(b);
+    broadcastState();
+    save();
+    ok(ack, { id: b.id, nom: b.nom });
+  }));
   socket.on('bestiaire:supprimer', mjOnly(({ id } = {}) => {
+    const m = state.bestiairePerso.find((x) => x.id === id);
     state.bestiairePerso = state.bestiairePerso.filter((x) => x.id !== id);
+    if (m) oublierImageBete(m.image);
     broadcastState();
     save();
   }));
@@ -1634,7 +1746,7 @@ io.on('connection', (socket) => {
     ok(ack, { noms });
   }));
 
-  // ---- entrée de boss : bannière plein écran, tremblement, musique de boss, caméra sur lui
+  // ---- entrée de boss : bannière plein écran, tremblement, musique de boss
   socket.on('boss:entree', mjOnly(({ id, titre, musique: avecMusique = true } = {}, ack) => {
     const t = state.tokens[id];
     if (!t) return fail(ack, 'Pion introuvable.');
@@ -2199,7 +2311,8 @@ io.on('connection', (socket) => {
     if (!name) return;
     let v = Number(valeur);
     if (valeur === '' || valeur == null || !Number.isFinite(v)) {
-      const roll = rollFormula('1d20');
+      const tk = tokenId && state.tokens[tokenId];
+      const roll = rollFormula('1d20' + (tk && !tk.ownerId ? fmtMod(modSauvegarde(tk, 'dex')) : ''));
       addLog({ type: 'roll', from: who(), label: `Initiative de ${name}`, roll, secret: true, visibleTo: [] });
       v = roll.total;
     }

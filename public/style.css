@@ -1292,3 +1292,67 @@ body.ciblage .token:hover .tk { filter: drop-shadow(0 0 6px #ff3a1a) drop-shadow
 .ct-list li { display: flex; gap: 4px; align-items: center; }
 .ct-list li.sel > button:first-child { border-color: var(--gold-2); color: var(--gold-2); }
 #ct-zone.active, #ct-obstacle.active { border-color: var(--gold-2); background: #4a3720; color: var(--gold-2); }
+
+/* ---- pions importés */
+.token-img-row { display: inline-flex; align-items: center; gap: 4px; }
+.token-img-apercu { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: center / cover no-repeat; flex: none; }
+.btn-file { cursor: pointer; display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+.btn-file:hover { border-color: var(--gold, #c9a227); }
+.monster-preview .mo-img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
+.mo-mini .mo-img { width: 100%; height: 100%; object-fit: cover; }
+.mo-img.rond { border-radius: 50%; }
+.map.depot-pion { outline: 3px dashed #c9a227; outline-offset: -3px; }
+
+/* ---- PV temporaires */
+.dmg-temp-btn { width: 100%; border-color: #4a7ab8; color: #bcd6ff; }
+.dmg-temp-btn:hover { background: #24456b; }
+
+/* ---- générateur de rencontres : aperçu des monstres */
+.gen-mo-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.gen-mo { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(0, 0, 0, .2); position: relative; }
+.gen-mo-vis { width: 64px; height: 76px; flex: none; border-radius: var(--radius); background: radial-gradient(circle at 50% 75%, #4a3a28, #1b1511 70%); overflow: hidden; }
+.gen-mo-vis svg, .gen-mo-vis img { width: 100%; height: 100%; object-fit: cover; }
+.gen-mo-n { position: absolute; left: 4px; bottom: 4px; background: #8b1e1e; color: #fff; font-weight: bold; font-size: 13px; padding: 0 6px; border-radius: 8px; }
+
+/* ---- PV bien visibles */
+.token-hp { left: -10%; right: -10%; border-radius: 4px; background: #160d0bdd; box-shadow: 0 0 0 1px #000c, 0 1px 3px #000a; }
+.token-hp-fill { position: relative; z-index: 2; box-shadow: inset 0 1px 0 #ffffff40, inset 0 -2px 0 #0000004d; }
+.token-hp-trail { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; background: #f3e2b8; opacity: .85; transition: width .7s ease-in .35s; }
+.token-hp-temp { position: absolute; top: 0; bottom: 0; z-index: 3; background: repeating-linear-gradient(135deg, #5aa0ff, #5aa0ff 3px, #3a78d8 3px, #3a78d8 6px); box-shadow: 0 0 4px #5aa0ff; }
+.token-hp-temp[hidden], .token-hp-txt[hidden] { display: none; }
+.token-hp.avec-temp { box-shadow: 0 0 0 1px #5aa0ff, 0 0 6px #5aa0ffaa; }
+.token-hp-txt { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; line-height: 1; letter-spacing: .2px; text-shadow: 0 0 2px #000, 0 1px 1px #000; white-space: nowrap; font-family: system-ui, sans-serif; }
+.token.danger .tk { animation: pv-danger 1.1s ease-in-out infinite; }
+.token.danger .token-hp { animation: pv-danger-barre 1.1s ease-in-out infinite; }
+@keyframes pv-danger { 0%, 100% { filter: drop-shadow(0 0 2px #ff2a2a); } 50% { filter: drop-shadow(0 0 9px #ff2a2a) drop-shadow(0 0 3px #ff6a4a); } }
+@keyframes pv-danger-barre { 0%, 100% { box-shadow: 0 0 0 1px #000c; } 50% { box-shadow: 0 0 0 1px #ff3a3a, 0 0 8px #ff3a3a; } }
+.hp { height: 18px; box-shadow: inset 0 0 0 1px #000a; }
+.hp-fill { box-shadow: inset 0 1px 0 #ffffff40, inset 0 -2px 0 #0000004d; }
+.hp-temp { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #5aa0ff, #5aa0ff 3px, #3a78d8 3px, #3a78d8 6px); }
+.hp.avec-temp { box-shadow: 0 0 0 1px #5aa0ff, 0 0 6px #5aa0ff99; }
+.hp-txt { z-index: 1; font-weight: 700; }
+.hp.danger { animation: pv-danger-barre 1.1s ease-in-out infinite; }
+.hp.ko .hp-txt::before { content: '🩸 '; }
+.pc.pc-touche { animation: pc-touche .6s; }
+.pc.pc-soigne { animation: pc-soigne .8s; }
+@keyframes pc-touche { 0% { box-shadow: 0 0 0 2px #ff3a3a, 0 0 14px #ff3a3a; transform: translateX(-3px); } 30% { transform: translateX(3px); } 60% { transform: translateX(-1px); } 100% { box-shadow: none; transform: none; } }
+@keyframes pc-soigne { 0% { box-shadow: 0 0 0 2px #4ad46a, 0 0 14px #4ad46a; } 100% { box-shadow: none; } }
+
+/* ---- fiche d'un monstre / PNJ (MJ) */
+.fiche-mo { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; width: min(560px, 96vw); max-height: 92vh; overflow: auto;
+  background: var(--panel); border: 1px solid var(--gold); border-radius: var(--radius); box-shadow: 0 12px 40px #000c; }
+.fiche-mo[hidden] { display: none; }
+.fm-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: linear-gradient(#3a1a14, #24120e); border-bottom: 1px solid var(--line); cursor: move; }
+.fm-nom { flex: 1; font-size: 18px; font-weight: 700; background: transparent; border: 1px solid transparent; color: var(--gold-2); }
+.fm-nom:hover, .fm-nom:focus { border-color: var(--line); }
+.fm-corps { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.fm-ligne { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.fm-champ { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.fm-champ input.grow { min-width: 160px; }
+.fm-vie { padding: 6px; border-radius: var(--radius); background: #2a0f0c66; }
+.fm-caracs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.fm-carac { display: flex; flex-direction: column; align-items: center; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: #0003; }
+.fm-carac-nom { font-size: 11px; font-weight: 700; color: var(--gold); }
+.fm-carac input { width: 52px; text-align: center; font-size: 16px; }
+.fm-mod { font-weight: 700; font-size: 14px; }
+.fm-actions { align-items: center; }

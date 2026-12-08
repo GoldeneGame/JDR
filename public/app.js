@@ -788,7 +788,7 @@ function renderParty() {
       el('div', { class: 'pc-sub', text: [c.race, c.classe && typeof findClasse === 'function' && findClasse(c.classe) ? findClasse(c.classe).emoji + ' ' + c.classe : c.classe, 'niv. ' + c.niveau].filter(Boolean).join(' · ') }),
       el('div', { class: 'hp' },
         el('div', { class: 'hp-fill', style: { width: p + '%', background: hpColor(p) } }),
-        el('span', { class: 'hp-txt', text: `${c.pv} / ${c.pvMax} PV` })));
+        el('span', { class: 'hp-txt', text: `${c.pv} / ${c.pvMax} PV${c.pvTemp ? ` 🛡+${c.pvTemp}` : ''}` })));
   }) : [el('span', { class: 'muted', text: 'Aucun aventurier pour le moment.' })]));
 }
 
@@ -1134,15 +1134,6 @@ $('#pions-echelle').addEventListener('input', (ev) => {
 });
 $('#pions-echelle').addEventListener('change', (ev) => socket.emit('scene:grille', { echelle: ev.target.value / 100 }));
 $('#pions-echelle-reset').addEventListener('click', () => socket.emit('scene:grille', { echelle: 1 }));
-$('#token-form').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  socket.emit('token:add', {
-    label: $('#token-name').value, couleur: $('#token-color').value,
-    taille: $('#token-size').value, cache: $('#token-hidden').checked,
-    pv: $('#token-pv').value, ca: $('#token-ca').value, camp: $('#token-camp').value,
-  });
-  $('#token-name').value = '';
-});
 $('#log-clear').addEventListener('click', () => { if (confirm('Effacer tout le journal pour tout le monde ?')) socket.emit('log:clear'); });
 
 function copyLink(url) {
@@ -1182,7 +1173,7 @@ function renderMj() {
 
   // Pions
   const tokens = Object.values(S.tokens).sort((a, b) => (!!a.ownerId === !!b.ownerId ? a.label.localeCompare(b.label) : a.ownerId ? -1 : 1));
-  $('#token-list').replaceChildren(...tokens.map((t) => el('li', { class: t.cache ? 'is-hidden' : '' },
+  $('#token-list').replaceChildren(...tokens.map((t) => el('li', { class: t.cache ? 'is-hidden' : '', 'data-id': t.id },
     miniToken(t, 24),
     el('span', { class: 'grow', text: t.label + (t.ownerId ? ' (joueur)' : '') }),
     el('select', { class: 'camp-select', title: 'Clan', onchange: (ev) => socket.emit('token:update', { id: t.id, camp: ev.target.value }) },

@@ -97,14 +97,37 @@ et tu peux décocher « Afficher la grille » si l'image a déjà la sienne. Le 
 Les joueurs voient la carte se dessiner en direct. Astuce : trace d'abord la salle en **mur** au rectangle, puis l'intérieur en **dalles**.
 On peut aussi peindre par-dessus une carte importée (image), par exemple pour ajouter du décor.
 
+## Fiche des monstres et PNJ (MJ)
+
+Bouton **📋** dans la liste des pions, ou **📋 Fiche** dans la fenêtre Dégâts & soins (clic droit sur un pion). Tout se modifie, comme une fiche de personnage :
+nom, clan, taille, couleur, caché, **PV / PV max / PV temporaires**, CA, vitesse, les six caractéristiques (modificateur calculé), attaque et dégâts (🎲 pour la lancer), capacités et notes secrètes.
+- La DEX de la fiche sert à l'initiative et aux jets de sauvegarde des sorts de zone.
+- Un PNJ sans PV peut en recevoir ; vider « max » les lui retire.
+- **⭐ Dans mon bestiaire** enregistre le monstre modifié pour en poser d'autres.
+- Les joueurs ne voient jamais la fiche, seulement l'état de santé.
+
+## Points de vie bien visibles
+
+- Sous chaque pion, une barre de vie épaisse. La couleur suit la santé. Une traînée claire fond après un coup, et les **PV temporaires** apparaissent en bleu hachuré.
+- Le MJ lit les chiffres sur tous les pions. Les joueurs les lisent sur les personnages ; pour un monstre, ils ne voient que la barre et son état au survol (Indemne, Blessé, Gravement blessé, Agonisant).
+- Un pion à un quart de ses PV ou moins palpite en rouge. Dans le groupe, la carte d'un personnage touché s'éclaire en rouge, en vert s'il est soigné.
+- **🛡 PV temporaires** (fenêtre Dégâts & soins) : donne le montant indiqué. Ils absorbent les dégâts en premier et ne se cumulent pas : on garde le plus haut.
+
+## Pions importés : tes propres PNJ et monstres (MJ)
+
+- **Panneau Pions → Ajouter un pion** : bouton **🖼 Image…**. L'image est recadrée en carré, et le nom est pris du fichier (modifiable). Choisis le clan (🧑 PNJ ou 👹 Monstre), les PV, la CA, la taille, puis « Ajouter ».
+- **Glisser-déposer** : lâche une ou plusieurs images (jusqu'à 12) directement sur la carte. Chacune devient un pion à l'endroit lâché, avec les réglages du formulaire (clan, PV, CA, taille, caché).
+- **Bestiaire perso** (panneau Monstres → Créer un monstre) : **🖼 Importer une image** remplace le dessin. Chaque exemplaire posé reprend l'image ; « ✕ Retirer l'image » revient au dessin.
+- Formats : PNG (transparence gardée), JPG, WEBP, GIF. Un pion caché reste invisible pour les joueurs.
+
 ## Contours des images importées (MJ)
 
 Sur une image importée (ou une battle map), **🖌 Éditer la carte → ✏️ Contours** : trace les limites de la carte. **Les joueurs ne voient jamais les contours.**
 
-- **🟩 Zone praticable** : les pions des joueurs doivent rester dedans (la pièce, le couloir, la clairière…). Trace-en plusieurs si besoin.
-- **⛔ Obstacle** : les pions ne peuvent pas y entrer (pilier, rivière, gouffre…).
+- **⛔ Zone interdite** : les pions ne peuvent pas y entrer (pilier, mur, rivière, gouffre…). C'est l'outil pour interdire un endroit aux joueurs.
+- **🟩 Limites de la salle** : les pions qui sont dedans ne peuvent pas en sortir (la pièce, le couloir, la clairière…). Trace-en plusieurs si besoin. Un pion posé en dehors de toutes les limites circule librement (seules les zones interdites l'arrêtent).
 - Pour tracer : clique point par point, ou glisse pour dessiner à main levée. Pour fermer : clique le premier point, double-clique ou appuie sur Entrée. Clic droit ou Retour arrière : enlever le dernier point. Échap : abandonner.
-- Pour ajuster : clique le bord d'un contour (ou son nom dans la liste), puis glisse ses points. Clic droit sur un point : l'enlever. Double-clic sur un bord : ajouter un point. **⇄** change une zone en obstacle (et inversement), **✕** la supprime.
+- Pour ajuster : clique le bord d'un contour (ou son nom dans la liste), puis glisse ses points. Clic droit sur un point : l'enlever. Double-clic sur un bord : ajouter un point. **⇄** change des limites en zone interdite (et inversement), **✕** la supprime.
 - Un pion de joueur qui essaie de sortir **s'arrête au bord**, avec un message. Ses pions à toi restent libres, sauf si tu coches **Bloque aussi les pions que je déplace**.
 
 ## Portes
@@ -222,11 +245,14 @@ indique les pièces et l'XP, **Distribuer** : chacun reçoit sa part sur sa fich
 ## Générateurs (MJ)
 
 Menu **🎲 Générateurs** :
-- **Noms de PNJ** par peuple, avec un métier, un caractère et un détail marquant ; **♟ Pion** le pose sur la carte.
+- **Noms de PNJ** par peuple, avec un métier, un caractère et un détail marquant ; **♟ Pion** le pose sur la carte en figurine adaptée à son peuple (oreilles d'elfe, barbe de nain, crocs de demi-orc…).
 - **Butin** selon le niveau du groupe (poches, coffre, trésor de boss) : pièces, gemmes, objets d'art, objets magiques ;
   **💰 Partager les pièces** ouvre le panneau Butin, **📣 Annoncer** l'écrit au journal.
 - **Rencontre** selon le lieu et la difficulté, calculée sur le groupe connecté (budget d'XP de D&D 5e). Tes monstres
   personnalisés en font partie. **＋ Poser sur la carte** les ajoute, avec les options du menu Monstres.
+  - **Ennemis** : un seul plus costaud, un petit groupe (2 à 4) ou une horde (5 à 12). Avec un petit groupe de joueurs, les monstres choisis sont plus faibles.
+  - **Joueurs / Niveau** : laisse « auto » pour compter les personnages de la partie, ou fixe-les à la main pour préparer une rencontre à l'avance.
+  - Chaque monstre proposé s'affiche avec son dessin (ou son image), ses PV, sa CA et son attaque.
 
 ## Ping, règle et notes
 
@@ -278,7 +304,7 @@ Menu **🌦 Ambiance** : réglages propres à la carte affichée, vus et entendu
 ## Mise en scène (MJ)
 
 - **🎥 Suivez-moi** (au-dessus de la carte) : la vue des joueurs suit la tienne (déplacement et zoom). Clic droit sur le bouton : leur montrer ta vue une seule fois.
-- **👑 Entrée de boss** (fenêtre **Dégâts & soins** d'un monstre) : le monstre est révélé, son nom s'affiche en grand avec un titre (« Fléau des Royaumes »…), l'écran tremble, la musique de boss démarre et la caméra des joueurs se tourne vers lui. Il garde ensuite une couronne et une aura.
+- **👑 Entrée de boss** (fenêtre **Dégâts & soins** d'un monstre) : le monstre est révélé, son nom s'affiche en grand avec un titre (« Fléau des Royaumes »…), l'écran tremble et la musique de boss démarre. Il garde ensuite une couronne et une aura.
 - **Morts animées** : un monstre vaincu s'effondre selon sa nature (un squelette se disloque, un spectre se dissipe, un élémentaire de feu s'éteint en braises, un golem se fend…).
 
 ## Battle maps générées

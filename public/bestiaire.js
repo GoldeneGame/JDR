@@ -3,6 +3,7 @@
 
 const FP_LISTE = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))];
 let moEditId = null; // monstre en cours de modification (null = création)
+let moeImage; // image du monstre : undefined = inchangée, null = retirée, sinon data URL (nouvelle) ou /images/… (actuelle)
 
 (function construireFormulaire() {
   $('#moe-visuel').replaceChildren(...MO.LISTE.map((id) => el('option', { value: id, text: MO.NOMS[id] })));
@@ -24,10 +25,22 @@ let moEditId = null; // monstre en cours de modification (null = création)
 })();
 
 function apercuMonstre() {
-  const v = $('#moe-visuel').value;
+  const v = moeImage || $('#moe-visuel').value;
   const box = $('#mo-edit-apercu');
-  if (box.dataset.mo !== v) { box.dataset.mo = v; box.innerHTML = MO.svg(v, 'pied', 'edition'); }
+  if (box.dataset.mo !== v) {
+    box.dataset.mo = v;
+    if (moeImage) box.replaceChildren(el('img', { class: 'mo-img', src: moeImage, alt: '' })); else box.innerHTML = MO.svg(v, 'pied', 'edition');
+  }
+  $('#moe-image-retirer').hidden = !moeImage;
+  $('#moe-visuel').disabled = !!moeImage;
 }
+$('#moe-image').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  try { moeImage = await imagePourPion(f); apercuMonstre(); } catch (e) { toast(e.message); }
+});
+$('#moe-image-retirer').addEventListener('click', () => { moeImage = null; apercuMonstre(); });
 $('#moe-visuel').addEventListener('change', apercuMonstre);
 
 function remplirMonstre(m) {
@@ -45,6 +58,7 @@ function remplirMonstre(m) {
   $('#moe-couleur').value = /^#[0-9a-f]{6}$/i.test(m.couleur || '') ? m.couleur : '#6a3a3a';
   $('#moe-emb').value = m.emb || '👾';
   $('#moe-notes').value = m.notes || '';
+  moeImage = m.image || undefined;
   apercuMonstre();
 }
 function majTitreEdition() {
@@ -57,6 +71,7 @@ function viderFormulaire() {
   $('#mo-edit').reset();
   $('#moe-fp').value = '1';
   $('#moe-cadre').value = 'sang';
+  moeImage = undefined;
   apercuMonstre();
   majTitreEdition();
 }
@@ -69,6 +84,8 @@ $('#mo-edit').addEventListener('submit', (ev) => {
     pv: $('#moe-pv').value, ca: $('#moe-ca').value, dex: $('#moe-dex').value,
     attaque: $('#moe-attaque').value, degats: $('#moe-degats').value, taille: $('#moe-taille').value,
     cadre: $('#moe-cadre').value, couleur: $('#moe-couleur').value, emb: $('#moe-emb').value, notes: $('#moe-notes').value,
+    // nouvelle image (data URL) ou retrait (null) ; sinon le serveur garde l'actuelle
+    ...(moeImage === null ? { image: null } : moeImage && moeImage.startsWith('data:') ? { image: moeImage } : {}),
   }, (res) => {
     if (res && !res.ok) return toast(res.error);
     toast(moEditId ? 'Monstre modifié.' : 'Monstre ajouté à ton bestiaire !');
@@ -95,7 +112,7 @@ function renderMonstresPerso() {
   $('#mo-perso-empty').hidden = perso.length > 0;
   $('#mo-perso-list').replaceChildren(...perso.map((m) => {
     const vis = el('span', { class: 'mo-mini' });
-    vis.innerHTML = MO.svg(m.visuel, 'buste', 'liste-' + m.id);
+    if (m.image) vis.append(el('img', { class: 'mo-img rond', src: m.image, alt: '' })); else vis.innerHTML = MO.svg(m.visuel, 'buste', 'liste-' + m.id);
     return el('li', {},
       vis,
       el('span', { class: 'grow col0' }, el('span', { text: `${m.emb} ${m.nom}` }),

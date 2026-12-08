@@ -83,12 +83,6 @@ function sonBoss() {
 }
 socket.on('boss:entree', (fx) => {
   if (!S) return;
-  const surCarte = (fx.sceneId || null) === (S.scene.id || null);
-  // les joueurs : la caméra se tourne vers lui
-  if (surCarte && me.role !== 'mj') {
-    const zc = clamp(vpCam.clientWidth / (9 * S.scene.cellule), 0.3, 3);
-    allerVers({ x: fx.x, y: fx.y, z: zc }, 1200);
-  }
   sonBoss();
   // le portrait : son dessin de monstre, sinon son pion
   const portrait = el('div', { class: 'boss-portrait' });
@@ -134,7 +128,7 @@ socket.on('boss:entree', (fx) => {
     if (me.role !== 'mj') return;
     let b = $('#dmg-boss');
     if (!b) {
-      b = el('button', { type: 'button', id: 'dmg-boss', class: 'small boss-btn', title: 'Bannière plein écran, tremblement, musique de boss, et la caméra des joueurs se tourne vers lui. Le pion est révélé.' }, '👑 Entrée de boss');
+      b = el('button', { type: 'button', id: 'dmg-boss', class: 'small boss-btn', title: 'Bannière plein écran, tremblement, musique de boss. Le pion est révélé.' }, '👑 Entrée de boss');
       b.addEventListener('click', () => { const id = [...dmgTargets][0]; if (id) lancerBoss(id); });
       $('#dmg-monster').after(b);
     }

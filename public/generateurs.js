@@ -77,6 +77,16 @@ function nomPnj(peuple, genre) {
     desc: `${g === 'f' ? METIER_F[metier] || metier : metier}, ${hasard(CARACTERES)[g === 'f' ? 1 : 0]}, avec ${hasard(DETAILS)}`,
   };
 }
+/** Traits de figurine selon le peuple (le reste est tiré au hasard par le serveur). */
+function figurinePeuple(peuple) {
+  const f = { tete: hasard(['rien', 'rien', 'rien', 'capuche', 'bandeau']), arme: hasard(['aucune', 'aucune', 'dague', 'baton']), cape: Math.random() < 0.5 };
+  if (peuple === 'Elfe') f.oreilles = 'elfiques';
+  if (peuple === 'Nain') f.barbe = hasard(['longue', 'courte']);
+  if (peuple === 'Demi-orc') { f.crocs = true; f.peau = '#8d5524'; }
+  if (peuple === 'Tieffelin') { f.tete = 'cornes'; f.peau = '#c68642'; }
+  if (peuple === 'Humain' && Math.random() < 0.3) f.barbe = hasard(['courte', 'moustache']);
+  return f;
+}
 $('#gen-peuple').replaceChildren(el('option', { value: '', text: 'Au hasard' }), ...Object.keys(PEUPLES).map((p) => el('option', { value: p, text: p })));
 $('#gen-noms-ok').addEventListener('click', () => {
   const liste = Array.from({ length: 8 }, () => {
@@ -88,7 +98,7 @@ $('#gen-noms-ok').addEventListener('click', () => {
     el('button', { type: 'button', class: 'tiny-btn', title: 'Copier', onclick: () => copyLink(`${p.nom} (${p.peuple}, ${p.desc})`) }, '📋'),
     el('button', {
       type: 'button', class: 'tiny-btn', title: 'Créer un pion PNJ à ce nom sur la carte',
-      onclick: () => { socket.emit('token:add', { label: p.nom.slice(0, 30), couleur: '#7a6a4a', taille: 1, camp: 'pnj' }); toast(`${p.nom} est posé sur la carte.`); },
+      onclick: () => { socket.emit('token:add', { label: p.nom.slice(0, 30), couleur: '#7a6a4a', taille: p.peuple === 'Halfelin' || p.peuple === 'Gnome' ? 0.75 : 1, camp: 'pnj', figurine: figurinePeuple(p.peuple) }); toast(`${p.nom} est posé sur la carte.`); },
     }, '♟ Pion'))));
 });
 
@@ -178,17 +188,25 @@ const LIEUX = {
 $('#gen-re-lieu').replaceChildren(el('option', { value: '', text: 'N\'importe où' }), ...Object.keys(LIEUX).map((l) => el('option', { value: l, text: l })));
 
 function groupe() {
-  const niveaux = Object.values((S && S.characters) || {}).map((c) => clamp(Number(c.niveau) || 1, 1, 20));
-  return niveaux.length ? { niveaux, defaut: false } : { niveaux: [1, 1, 1, 1], defaut: true };
+  let niveaux = Object.values((S && S.characters) || {}).map((c) => clamp(Number(c.niveau) || 1, 1, 20));
+  const defaut = !niveaux.length;
+  if (defaut) niveaux = [1, 1, 1, 1];
+  const nb = Number($('#gen-re-joueurs').value);
+  const niv = Number($('#gen-re-niveau').value);
+  const moy = Math.round(niveaux.reduce((s, n) => s + n, 0) / niveaux.length);
+  if (nb >= 1) niveaux = Array.from({ length: clamp(Math.round(nb), 1, 10) }, (_, i) => niveaux[i] || moy);
+  if (niv >= 1) niveaux = niveaux.map(() => clamp(Math.round(niv), 1, 20));
+  return { niveaux, defaut: defaut && !(nb >= 1) && !(niv >= 1), manuel: nb >= 1 || niv >= 1 };
 }
 function majGroupe() {
   const g = groupe();
   const moy = g.niveaux.reduce((s, n) => s + n, 0) / g.niveaux.length;
   $('#gen-re-groupe').textContent = g.defaut ? 'Aucun personnage : groupe supposé de 4 aventuriers de niveau 1.'
-    : `Groupe : ${g.niveaux.length} personnage${g.niveaux.length > 1 ? 's' : ''}, niveau moyen ${(Math.round(moy * 10) / 10).toLocaleString('fr-FR')}.`;
+    : `${g.manuel ? 'Groupe choisi' : 'Groupe de la partie'} : ${g.niveaux.length} personnage${g.niveaux.length > 1 ? 's' : ''}, niveau moyen ${(Math.round(moy * 10) / 10).toLocaleString('fr-FR')}.`;
 }
 
-function genererRencontre(lieu, diff) {
+function genererRencontre(lieu, diff, nb = '') {
+  const [nMin, nMax] = /^\d+-\d+$/.test(nb) ? nb.split('-').map(Number) : [1, 12];
   const g = groupe();
   const d = DIFFS.indexOf(diff);
   const budget = g.niveaux.reduce((s, n) => s + SEUILS[n][d], 0);
@@ -196,30 +214,39 @@ function genererRencontre(lieu, diff) {
   const tous = (S && S.bestiaire) || [];
   const perso = tous.filter((m) => m.perso);
   let pool = lieu ? tous.filter((m) => LIEUX[lieu].includes(m.id)).concat(lieu.startsWith('⭐') ? perso : []) : tous;
-  pool = pool.filter((m) => XP_FP[m.fp] && XP_FP[m.fp] <= budget); // pas de monstre seul au-dessus du budget
+  // un monstre seul peut dépasser un peu le budget ; en groupe, chacun doit être nettement plus faible
+  const parMonstre = nMin > 1 ? budget / (nMin * multiplicateur(nMin)) : budget * 1.2;
+  pool = pool.filter((m) => XP_FP[m.fp]);
   if (!pool.length) return null;
+  // les plus faibles du lieu restent possibles, même si le groupe est petit
+  const plusFaible = Math.min(...pool.map((m) => XP_FP[m.fp]));
+  pool = pool.filter((m) => XP_FP[m.fp] <= Math.max(parMonstre, plusFaible));
   let meilleur = null;
-  for (let essai = 0; essai < 400; essai++) {
+  let secours = null; // le plus proche si rien ne tient dans la difficulté (petit groupe face à une horde)
+  for (let essai = 0; essai < 600; essai++) {
     const types = [hasard(pool)];
-    if (Math.random() < 0.45) { const b = hasard(pool); if (b !== types[0]) types.push(b); }
-    const groupeMo = types.map((m) => ({ m, n: 1 + Math.floor(Math.random() * Math.min(8, Math.max(1, Math.floor(budget / XP_FP[m.fp])))) }));
+    if (nMax > 1 && Math.random() < 0.45) { const b = hasard(pool); if (b !== types[0]) types.push(b); }
+    const cible = nMin + Math.floor(Math.random() * (nMax - nMin + 1));
+    const groupeMo = types.length === 1 ? [{ m: types[0], n: cible }]
+      : cible < 2 ? null : (() => { const a = 1 + Math.floor(Math.random() * (cible - 1)); return [{ m: types[0], n: a }, { m: types[1], n: cible - a }]; })();
+    if (!groupeMo) continue;
     const total = groupeMo.reduce((s, x) => s + x.n, 0);
-    if (total > 12) continue;
+    if (total > 12 || total < nMin || total > nMax) continue;
     const brut = groupeMo.reduce((s, x) => s + x.n * XP_FP[x.m.fp], 0);
     const ajuste = brut * multiplicateur(total);
     // le plus proche du budget, sans dépasser la difficulté suivante
     const plafond = d < 3 ? g.niveaux.reduce((s, n) => s + SEUILS[n][d + 1], 0) : budget * 1.5;
-    if (ajuste >= plafond) continue;
     const ecart = ajuste >= plancher ? Math.abs(budget - ajuste) : (plancher - ajuste) * 3 + budget;
+    if (ajuste >= plafond) { if (!secours || ajuste < secours.ajuste) secours = { groupe: groupeMo, brut, ajuste, budget, ecart, trop: true }; continue; }
     if (!meilleur || ecart < meilleur.ecart) meilleur = { groupe: groupeMo, brut, ajuste, budget, ecart };
   }
-  return meilleur;
+  return meilleur || secours;
 }
 
 $('#gen-re-ok').addEventListener('click', () => {
   majGroupe();
   const diff = $('#gen-re-diff').value;
-  const r = genererRencontre($('#gen-re-lieu').value, diff);
+  const r = genererRencontre($('#gen-re-lieu').value, diff, $('#gen-re-nb').value);
   if (!r) {
     $('#gen-re-res').replaceChildren(el('p', { class: 'muted', text: 'Aucun monstre ne convient ici (crée-en dans 👹 Monstres → Mon bestiaire, ou choisis un autre lieu).' }));
     return;
@@ -227,10 +254,18 @@ $('#gen-re-ok').addEventListener('click', () => {
   const txt = r.groupe.map(({ m, n }) => `${n} × ${m.nom}`).join(' + ');
   $('#gen-re-res').replaceChildren(
     el('div', { class: 'gen-tresor' },
-      el('ul', { class: 'gen-objets' }, ...r.groupe.map(({ m, n }) => el('li', {},
-        el('strong', { text: `${n} × ${m.emb} ${m.nom}` }),
-        el('span', { class: 'muted tiny', text: ` — FP ${m.fp} · ${m.pvMoyen} PV · CA ${m.ca} · ${m.attaque} (${m.degats})` })))),
-      el('p', { class: 'muted tiny', text: `Difficulté ${diff} · XP ajusté ${fmtNb(Math.round(r.ajuste))} pour un budget de ${fmtNb(r.budget)} · XP à gagner : ${fmtNb(r.brut)}` })),
+      el('div', { class: 'gen-mo-list' }, ...r.groupe.map(({ m, n }) => {
+        const vis = el('div', { class: 'gen-mo-vis' });
+        if (m.image) vis.append(el('img', { src: m.image, alt: '' })); else vis.innerHTML = MO.svg(m.visuel || m.id, 'pied', 'gen-' + m.id);
+        return el('div', { class: 'gen-mo', title: m.notes || '' },
+          vis,
+          el('span', { class: 'gen-mo-n', text: `× ${n}` }),
+          el('div', { class: 'col0' },
+            el('strong', { text: `${m.emb} ${m.nom}` }),
+            el('span', { class: 'muted tiny', text: `FP ${m.fp} · ${m.pvMoyen} PV · CA ${m.ca}` }),
+            el('span', { class: 'muted tiny', text: `${m.attaque} (${m.degats})` })));
+      })),
+      el('p', { class: 'muted tiny', text: `Difficulté ${diff}${r.trop ? ' (dépassée : trop d\'ennemis pour ce groupe)' : ''} · XP ajusté ${fmtNb(Math.round(r.ajuste))} pour un budget de ${fmtNb(r.budget)} · XP à gagner : ${fmtNb(r.brut)}` })),
     el('div', { class: 'row wrap' },
       el('button', {
         type: 'button', class: 'small primary', title: 'Clique ensuite leur cachette sur la carte : monstres posés cachés autour, note tactique (déclencheur, tactique, moral, butin) dans 📝 Notes, butin prêt dans 💰 Butin',

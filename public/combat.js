@@ -32,7 +32,7 @@ function pvText(t) {
     const c = S.characters[t.ownerId];
     return c ? `${c.pv}/${c.pvMax} PV${c.pvTemp ? ` (+${c.pvTemp})` : ''} · CA ${c.ca}` : '';
   }
-  if (t.pvMax) return t.pv <= 0 ? '💀 hors de combat' : `${t.pv}/${t.pvMax} PV · CA ${t.ca}`;
+  if (t.pvMax) return t.pv <= 0 ? '💀 hors de combat' : `${t.pv}/${t.pvMax} PV${t.pvTemp ? ` (+${t.pvTemp})` : ''} · CA ${t.ca}`;
   return 'sans PV';
 }
 
@@ -77,11 +77,11 @@ function renderDegats() {
   }
 }
 
-function sendDegats(montant, soin) {
+function sendDegats(montant, soin, temp = false) {
   const m = String(montant ?? '').trim();
   if (!m) { $('#dmg-val').focus(); return toast('Indique un montant (ex : 7 ou 2d6+3).'); }
   socket.emit('degats', {
-    cibles: [...dmgTargets], montant: m, soin,
+    cibles: [...dmgTargets], montant: m, soin, temp,
     moitie: $('#dmg-half').checked, secret: $('#dmg-secret').checked,
   }, (res) => {
     if (res && !res.ok) return toast(res.error);
@@ -92,6 +92,7 @@ function sendDegats(montant, soin) {
 
 $('#dmg-form').addEventListener('submit', (ev) => { ev.preventDefault(); sendDegats($('#dmg-val').value, false); });
 $('#dmg-heal').addEventListener('click', () => sendDegats($('#dmg-val').value, true));
+$('#dmg-temp').addEventListener('click', () => sendDegats($('#dmg-val').value, false, true));
 $$('#dmg-pop [data-q]').forEach((b) => b.addEventListener('click', () => {
   const q = Number(b.dataset.q);
   sendDegats(String(Math.abs(q)), q < 0);
@@ -125,7 +126,7 @@ function monsterAttack(t) {
 let bestiaireKey = '';
 function renderBestiaire() {
   const list = (S && S.bestiaire) || [];
-  const key = list.map((m) => `${m.id}:${m.nom}:${m.pvMoyen}:${m.ca}:${m.fp}:${m.emb}`).join();
+  const key = list.map((m) => `${m.id}:${m.nom}:${m.pvMoyen}:${m.ca}:${m.fp}:${m.emb}:${m.image || ''}`).join();
   const sel = $('#monster-model');
   if (key !== bestiaireKey) {
     bestiaireKey = key;
@@ -139,8 +140,11 @@ function renderBestiaire() {
   }
   const m = list.find((x) => x.id === sel.value);
   const prev = $('#monster-preview');
-  const vis = m ? m.visuel || m.id : '';
-  if (m && prev.dataset.mo !== vis) { prev.dataset.mo = vis; prev.innerHTML = MO.svg(vis, 'pied', 'apercu'); }
+  const vis = m ? m.image || m.visuel || m.id : '';
+  if (m && prev.dataset.mo !== vis) {
+    prev.dataset.mo = vis;
+    if (m.image) prev.replaceChildren(el('img', { class: 'mo-img', src: m.image, alt: '' })); else prev.innerHTML = MO.svg(vis, 'pied', 'apercu');
+  }
   prev.hidden = !m;
   $('#monster-info').replaceChildren(...(m ? [
     el('span', { text: `⚔ ${m.attaque} · ${m.degats}` }),
